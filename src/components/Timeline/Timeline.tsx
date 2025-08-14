@@ -5,7 +5,7 @@
  * Suporta 3 fases: Diagnóstico, Posicionamento e Tração
  * Design moderno com animações e transições suaves
  */
-
+ 
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { timelineQueries } from '../../lib/supabase-queries';
