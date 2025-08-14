@@ -1,7 +1,7 @@
 // src/types/index.ts
 /**
- * Tipos e interfaces principais do sistema de timeline de projetos
- * Atualizado com a fase Tração
+ * Tipos e interfaces principais do sistema
+ * COMPLETO com todas as definições necessárias
  */
 
 // Tipos de usuário
@@ -45,7 +45,7 @@ export interface Projeto {
   cliente?: Cliente;
 }
 
-// Tipos de fases - ATUALIZADO COM TRAÇÃO
+// Tipos de fases
 export type FaseNome = 'diagnostico' | 'posicionamento' | 'tracao';
 
 // Interface de fase
@@ -89,7 +89,7 @@ export const ETAPAS_POSICIONAMENTO = [
   'Posicionamento'
 ] as const;
 
-// NOVO: Etapas da fase Tração
+// Etapas da fase Tração
 export const ETAPAS_TRACAO = [
   'Tráfego e Comercial - Construção do funil',
   'Tráfego e Comercial - Planejamento de campanha',
@@ -119,7 +119,7 @@ export interface ProjetoTimeline {
 }
 
 // Tipos de arquivo suportados
-export type TipoArquivo = 'pdf' | 'doc' | 'docx' | 'xlsx' | 'csv' | 'link';
+export type TipoArquivo = 'pdf' | 'doc' | 'docx' | 'xlsx' | 'xls' | 'csv' | 'link';
 
 // Interface de arquivo
 export interface Arquivo {
@@ -134,6 +134,18 @@ export interface Arquivo {
   uploaded_by: string;
   created_at: string;
   projeto_timeline?: ProjetoTimeline;
+}
+
+// Interface para criar arquivo
+export interface CreateArquivoData {
+  projeto_timeline_id: string;
+  nome: string;
+  tipo: TipoArquivo;
+  tamanho?: number;
+  storage_path?: string;
+  storage_url?: string;
+  bucket_name?: string;
+  uploaded_by: string;
 }
 
 // Interface para credenciais do Supabase
@@ -156,7 +168,6 @@ export interface AuthContextType {
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   isAdmin: boolean;
-  
 }
 
 // Interface para filtros da timeline
@@ -232,25 +243,41 @@ export interface UploadProgress {
   percentage: number;
 }
 
-// Interface de dados para criar arquivo - NOVA
-export interface CreateArquivoData {
-  projeto_timeline_id: string;
-  nome: string;
-  tipo: TipoArquivo;
-  tamanho?: number;
-  storage_path?: string;
-  storage_url?: string;
-  bucket_name?: string;
-  uploaded_by: string;
-}
-
-// Tipo para notificações
-export type NotificationType = 'success' | 'error' | 'warning' | 'info';
-
-export interface Notification {
-  id: string;
-  type: NotificationType;
-  title: string;
-  message?: string;
+// Interface para notificação
+export interface NotificationData {
+  type: 'success' | 'error' | 'warning' | 'info';
+  title?: string;
+  message: string;
   duration?: number;
 }
+
+// Breakpoints para responsividade
+export const BREAKPOINTS = {
+  mobile: 640,
+  tablet: 768,
+  desktop: 1024,
+  wide: 1280,
+  ultrawide: 1536
+} as const;
+
+// Configurações de paginação
+export const PAGINATION = {
+  DEFAULT_PAGE_SIZE: 10,
+  PAGE_SIZE_OPTIONS: [10, 25, 50, 100],
+  MAX_PAGE_SIZE: 100
+} as const;
+
+// Timeouts e delays
+export const TIMEOUTS = {
+  DEBOUNCE_SEARCH: 300,
+  NOTIFICATION_DURATION: 5000,
+  API_TIMEOUT: 30000,
+  UPLOAD_TIMEOUT: 120000
+} as const;
+
+// Tamanhos de arquivo
+export const FILE_SIZES = {
+  MAX_FILE_SIZE: 10 * 1024 * 1024, // 10MB
+  MAX_IMAGE_SIZE: 5 * 1024 * 1024, // 5MB
+  CHUNK_SIZE: 1024 * 1024 // 1MB para upload em chunks
+} as const;

@@ -1,41 +1,20 @@
 // src/types/database.ts
 /**
- * Tipos do banco de dados gerados pelo Supabase
- * Atualizado com a fase Tração
+ * Tipos do banco de dados Supabase
+ * Gerado baseado no schema SQL
  */
 
-export type Database = {
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export interface Database {
   public: {
     Tables: {
-      users: {
-        Row: {
-          id: string
-          email: string
-          nome: string
-          role: 'admin' | 'cliente'
-          cliente_id: string | null
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          id: string
-          email: string
-          nome: string
-          role: 'admin' | 'cliente'
-          cliente_id?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          id?: string
-          email?: string
-          nome?: string
-          role?: 'admin' | 'cliente'
-          cliente_id?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-      }
       clientes: {
         Row: {
           id: string
@@ -64,6 +43,38 @@ export type Database = {
           telefone?: string | null
           empresa?: string | null
           ativo?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+      }
+      users: {
+        Row: {
+          id: string
+          email: string
+          nome: string
+          role: 'admin' | 'cliente'
+          telefone: string | null
+          cliente_id: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id: string
+          email: string
+          nome: string
+          role: 'admin' | 'cliente'
+          telefone?: string | null
+          cliente_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          email?: string
+          nome?: string
+          role?: 'admin' | 'cliente'
+          telefone?: string | null
+          cliente_id?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -183,36 +194,77 @@ export type Database = {
           id: string
           projeto_timeline_id: string
           nome: string
-          tipo: 'pdf' | 'doc' | 'docx' | 'xlsx' | 'csv' | 'link'
+          tipo: string
           tamanho: number | null
-          url_google_drive: string
-          google_drive_id: string
-          uploaded_by: string
+          storage_path: string | null
+          storage_url: string | null
+          bucket_name: string | null
+          uploaded_by: string | null
           created_at: string
         }
         Insert: {
           id?: string
           projeto_timeline_id: string
           nome: string
-          tipo: 'pdf' | 'doc' | 'docx' | 'xlsx' | 'csv' | 'link'
+          tipo: string
           tamanho?: number | null
-          url_google_drive: string
-          google_drive_id: string
-          uploaded_by: string
+          storage_path?: string | null
+          storage_url?: string | null
+          bucket_name?: string | null
+          uploaded_by?: string | null
           created_at?: string
         }
         Update: {
           id?: string
           projeto_timeline_id?: string
           nome?: string
-          tipo?: 'pdf' | 'doc' | 'docx' | 'xlsx' | 'csv' | 'link'
+          tipo?: string
           tamanho?: number | null
-          url_google_drive?: string
-          google_drive_id?: string
-          uploaded_by?: string
+          storage_path?: string | null
+          storage_url?: string | null
+          bucket_name?: string | null
+          uploaded_by?: string | null
           created_at?: string
         }
       }
+      sistema_config: {
+        Row: {
+          id: string
+          logo_url: string | null
+          logo_storage_path: string | null
+          favicon_url: string | null
+          favicon_storage_path: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          id?: string
+          logo_url?: string | null
+          logo_storage_path?: string | null
+          favicon_url?: string | null
+          favicon_storage_path?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: string
+          logo_url?: string | null
+          logo_storage_path?: string | null
+          favicon_url?: string | null
+          favicon_storage_path?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
     }
   }
 }

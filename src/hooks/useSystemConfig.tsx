@@ -7,6 +7,8 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 
+export { useSystemConfig } from '../contexts/SystemConfigContext';
+
 interface SystemConfig {
   id: string;
   logo_url: string | null;

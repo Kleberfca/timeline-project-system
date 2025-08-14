@@ -1,21 +1,26 @@
 // src/App.tsx
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+/**
+ * Componente principal da aplicação
+ * Gerencia rotas e providers globais
+ */
+
+import React from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { NotificationProvider } from './contexts/NotificationContext';
+import { SystemConfigProvider } from './contexts/SystemConfigContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { PrivateRoute } from './components/PrivateRoute';
-import { Layout } from './components/Layout/Layout';
+
+// Layouts
+import { PrivateLayout } from './layouts/PrivateLayout';
+import { PublicLayout } from './layouts/PublicLayout';
 
 // Páginas públicas
 import { Login } from './pages/Login';
-import { EsqueciSenha } from './pages/EsqueciSenha';
+import { ForgotPassword } from './pages/ForgotPassword';
 
-// Páginas autenticadas
-import { Perfil } from './pages/Perfil';
-import { AlterarSenha } from './pages/AlterarSenha';
-
-// Páginas do administrador
-import { AdminDashboard } from './pages/admin/Dashboard';
+// Páginas admin
+import { Dashboard } from './pages/admin/Dashboard';
 import { ClientesList } from './pages/admin/ClientesList';
 import { ClienteForm } from './pages/admin/ClienteForm';
 import { ProjetosList } from './pages/admin/ProjetosList';
@@ -23,141 +28,74 @@ import { ProjetoForm } from './pages/admin/ProjetoForm';
 import { ProjetoDetails } from './pages/admin/ProjetoDetails';
 import { SystemConfig } from './pages/admin/SystemConfig';
 
-// Páginas do cliente
-import { ProjetosCliente } from './pages/cliente/ProjetosCliente';
-import { ProjetoDetailsCliente } from './pages/cliente/ProjetoDetailsCliente';
+// Páginas cliente
+import { ClienteDashboard } from './pages/cliente/Dashboard';
+import { ClienteProjetos } from './pages/cliente/Projetos';
+import { ClienteProjetoDetails } from './pages/cliente/ProjetoDetails';
+
+// Páginas comuns
+import { Profile } from './pages/Profile';
+import { ChangePassword } from './pages/ChangePassword';
+
+// Componente 404
+import { NotFound } from './components/ErrorBoundary';
 
 function App() {
   return (
     <ErrorBoundary>
-      <Router>
+      <SystemConfigProvider>
         <AuthProvider>
           <NotificationProvider>
-            <Layout>
-              <Routes>
-                {/* Rotas públicas */}
+            <Routes>
+              {/* Rotas públicas */}
+              <Route element={<PublicLayout />}>
                 <Route path="/login" element={<Login />} />
-                <Route path="/esqueci-senha" element={<EsqueciSenha />} />
+                <Route path="/esqueci-senha" element={<ForgotPassword />} />
+              </Route>
 
-                {/* Rotas autenticadas comuns */}
-                <Route
-                  path="/perfil"
-                  element={
-                    <PrivateRoute>
-                      <Perfil />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/alterar-senha"
-                  element={
-                    <PrivateRoute>
-                      <AlterarSenha />
-                    </PrivateRoute>
-                  }
-                />
+              {/* Rotas privadas - Admin */}
+              <Route path="/admin" element={<PrivateLayout requiredRole="admin" />}>
+                <Route index element={<Navigate to="/admin/dashboard" />} />
+                <Route path="dashboard" element={<Dashboard />} />
+                
+                {/* Clientes */}
+                <Route path="clientes" element={<ClientesList />} />
+                <Route path="clientes/novo" element={<ClienteForm />} />
+                <Route path="clientes/:id" element={<ClienteForm />} />
+                
+                {/* Projetos */}
+                <Route path="projetos" element={<ProjetosList />} />
+                <Route path="projetos/novo" element={<ProjetoForm />} />
+                <Route path="projetos/:id" element={<ProjetoDetails />} />
+                <Route path="projetos/:id/editar" element={<ProjetoForm />} />
+                
+                {/* Configurações */}
+                <Route path="config" element={<SystemConfig />} />
+              </Route>
 
-                {/* Rotas do administrador */}
-                <Route
-                  path="/admin/dashboard"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <AdminDashboard />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/admin/clientes"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <ClientesList />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/admin/clientes/novo"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <ClienteForm />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/admin/clientes/:id"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <ClienteForm />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/admin/projetos"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <ProjetosList />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/admin/projetos/novo"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <ProjetoForm />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/admin/projetos/:id"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <ProjetoDetails />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/admin/projetos/:id/editar"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <ProjetoForm />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/admin/config"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <SystemConfig />
-                    </PrivateRoute>
-                  }
-                />
+              {/* Rotas privadas - Cliente */}
+              <Route path="/cliente" element={<PrivateLayout requiredRole="cliente" />}>
+                <Route index element={<Navigate to="/cliente/dashboard" />} />
+                <Route path="dashboard" element={<ClienteDashboard />} />
+                <Route path="projetos" element={<ClienteProjetos />} />
+                <Route path="projetos/:id" element={<ClienteProjetoDetails />} />
+              </Route>
 
-                {/* Rotas do cliente */}
-                <Route
-                  path="/cliente/projetos"
-                  element={
-                    <PrivateRoute>
-                      <ProjetosCliente />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/cliente/projetos/:id"
-                  element={
-                    <PrivateRoute>
-                      <ProjetoDetailsCliente />
-                    </PrivateRoute>
-                  }
-                />
+              {/* Rotas comuns (autenticadas) */}
+              <Route element={<PrivateLayout />}>
+                <Route path="/perfil" element={<Profile />} />
+                <Route path="/alterar-senha" element={<ChangePassword />} />
+              </Route>
 
-                {/* Redirecionamentos */}
-                <Route path="/" element={<Navigate to="/login" replace />} />
-                <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
-                <Route path="/cliente" element={<Navigate to="/cliente/projetos" replace />} />
-              </Routes>
-            </Layout>
+              {/* Redirect raiz */}
+              <Route path="/" element={<Navigate to="/login" />} />
+
+              {/* 404 */}
+              <Route path="*" element={<NotFound />} />
+            </Routes>
           </NotificationProvider>
         </AuthProvider>
-      </Router>
+      </SystemConfigProvider>
     </ErrorBoundary>
   );
 }

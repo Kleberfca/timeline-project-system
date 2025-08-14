@@ -5,7 +5,7 @@
  * Suporta 3 fases: Diagnóstico, Posicionamento e Tração
  * Design moderno com animações e transições suaves
  */
- 
+
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { timelineQueries } from '../../lib/supabase-queries';
@@ -14,7 +14,8 @@ import { LoadingSpinner } from '../LoadingSpinner';
 import { useNotification } from '../../contexts/NotificationContext';
 import type { ProjetoTimeline, FaseNome } from '../../types';
 import { ETAPAS_DIAGNOSTICO, ETAPAS_POSICIONAMENTO, ETAPAS_TRACAO } from '../../types';
-import '../../styles/timeline.css';
+// Descomente a linha abaixo quando criar o arquivo timeline.css
+// import '../../styles/timeline.css';
 
 interface TimelineProps {
   projetoId: string;

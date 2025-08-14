@@ -1,33 +1,54 @@
 -- database/add-tracao-phase.sql
--- Script de migração para adicionar a fase "Tração" ao sistema
--- Execute este script no SQL Editor do Supabase após o schema.sql inicial
+-- Script para adicionar a fase Tração e suas etapas
+-- Execute este script após o schema.sql
 
 -- ============================================
--- 1. ATUALIZAR CONSTRAINT DA TABELA FASES
+-- INSERIR ETAPAS DA FASE DIAGNÓSTICO
 -- ============================================
 
--- Primeiro, remover a constraint existente
-ALTER TABLE fases 
-DROP CONSTRAINT IF EXISTS fases_nome_check;
-
--- Adicionar nova constraint incluindo 'tracao'
-ALTER TABLE fases 
-ADD CONSTRAINT fases_nome_check 
-CHECK (nome IN ('diagnostico', 'posicionamento', 'tracao'));
+INSERT INTO etapas (fase_id, nome, ordem)
+SELECT 
+    f.id,
+    etapa.nome,
+    etapa.ordem
+FROM fases f,
+LATERAL (VALUES
+    ('Análise da situação atual', 1),
+    ('Análise de mercado', 2),
+    ('Diagnóstico do processo comercial', 3),
+    ('Mapeamento da jornada do cliente', 4),
+    ('Avaliação de canais ativos e funil atual', 5),
+    ('Persona', 6),
+    ('Matriz SWOT', 7),
+    ('Benchmark com concorrentes', 8)
+) AS etapa(nome, ordem)
+WHERE f.nome = 'diagnostico'
+ON CONFLICT (fase_id, ordem) DO NOTHING;
 
 -- ============================================
--- 2. INSERIR A NOVA FASE
+-- INSERIR ETAPAS DA FASE POSICIONAMENTO
 -- ============================================
 
-INSERT INTO fases (nome, ordem) VALUES 
-    ('tracao', 3)
-ON CONFLICT (nome) DO NOTHING;
+INSERT INTO etapas (fase_id, nome, ordem)
+SELECT 
+    f.id,
+    etapa.nome,
+    etapa.ordem
+FROM fases f,
+LATERAL (VALUES
+    ('Proposta de valor', 1),
+    ('Visão de futuro', 2),
+    ('Plano de ação', 3),
+    ('Criação de linha editorial', 4),
+    ('Posicionamento', 5)
+) AS etapa(nome, ordem)
+WHERE f.nome = 'posicionamento'
+ON CONFLICT (fase_id, ordem) DO NOTHING;
 
 -- ============================================
--- 3. INSERIR ETAPAS DA FASE TRAÇÃO
+-- INSERIR ETAPAS DA FASE TRAÇÃO
 -- ============================================
 
--- Obter o ID da fase Tração e inserir suas etapas
 INSERT INTO etapas (fase_id, nome, descricao, ordem)
 SELECT 
     f.id,
@@ -36,18 +57,15 @@ SELECT
     etapa.ordem
 FROM fases f,
 LATERAL (VALUES
-    -- Tráfego e Comercial
     ('Tráfego e Comercial - Construção do funil', 
      'Desenvolvimento e estruturação do funil de vendas para otimização de conversões', 1),
     
     ('Tráfego e Comercial - Planejamento de campanha', 
      'Planejamento estratégico de campanhas de marketing e tráfego', 2),
     
-    -- Gestor de tráfego
     ('Gestor de tráfego - Anúncios com foco em performance', 
      'Criação e gestão de anúncios otimizados para performance e conversão', 3),
     
-    -- Comercial
     ('Comercial - Implantação ou reestruturação de CRM', 
      'Implementação ou melhoria do sistema de gestão de relacionamento com cliente', 4),
     
@@ -58,13 +76,13 @@ LATERAL (VALUES
      'Criação de apresentações comerciais personalizadas para cada perfil de cliente', 6),
     
     ('Comercial - Diretrizes de argumentação de vendas', 
-     'Definição de argumentos e técnicas de vendas para superar objeções', 7),
+     'Definição de argumentos e técnicas para superar objeções e fechar vendas', 7),
     
     ('Comercial - Treinamento de time comercial', 
-     'Capacitação e desenvolvimento da equipe de vendas', 8),
+     'Capacitação e desenvolvimento contínuo da equipe de vendas', 8),
     
     ('Comercial - CRM (trabalho de base/conversão)', 
-     'Trabalho de base para conversão de não compra e estratégias de recompra', 9),
+     'Gestão ativa da base de clientes para conversão de não compra e recompra', 9),
     
     ('Comercial - Pesquisa com clientes', 
      'Realização de pesquisas para entender satisfação e necessidades dos clientes', 10)
@@ -73,73 +91,35 @@ WHERE f.nome = 'tracao'
 ON CONFLICT (fase_id, ordem) DO NOTHING;
 
 -- ============================================
--- 4. ATUALIZAR PROJETOS EXISTENTES (OPCIONAL)
+-- CRIAR USUÁRIO ADMIN PADRÃO (OPCIONAL)
 -- ============================================
 
--- Para projetos existentes, adicionar as etapas da fase Tração
--- Este bloco é opcional e só deve ser executado se você quiser
--- adicionar a fase Tração aos projetos já existentes
-
+-- Descomente e ajuste o email/senha se quiser criar um admin padrão
 /*
--- Descomentar se quiser aplicar a projetos existentes
-INSERT INTO projeto_timeline (projeto_id, etapa_id, status, observacoes)
+-- Primeiro crie o usuário no Supabase Auth, depois execute:
+INSERT INTO users (id, email, nome, role)
+VALUES (
+    'seu-uuid-aqui', -- UUID do usuário criado no Supabase Auth
+    'admin@timeline-project.com',
+    'Administrador',
+    'admin'
+)
+ON CONFLICT (id) DO NOTHING;
+*/
+
+-- ============================================
+-- VERIFICAÇÃO
+-- ============================================
+
+-- Query para verificar se tudo foi inserido corretamente
 SELECT 
-    p.id as projeto_id,
-    e.id as etapa_id,
-    'pendente' as status,
-    'Etapa adicionada com a nova fase Tração' as observacoes
-FROM projetos p
-CROSS JOIN etapas e
-JOIN fases f ON f.id = e.fase_id
-WHERE f.nome = 'tracao'
-  AND p.ativo = true
-  AND NOT EXISTS (
-    SELECT 1 FROM projeto_timeline pt 
-    WHERE pt.projeto_id = p.id AND pt.etapa_id = e.id
-  );
-*/
+    f.nome as fase,
+    f.ordem as fase_ordem,
+    COUNT(e.id) as total_etapas
+FROM fases f
+LEFT JOIN etapas e ON f.id = e.fase_id
+GROUP BY f.nome, f.ordem
+ORDER BY f.ordem;
 
--- ============================================
--- 5. VERIFICAR INSERÇÕES
--- ============================================
-
--- Verificar se a fase foi criada
-SELECT * FROM fases WHERE nome = 'tracao';
-
--- Verificar se as etapas foram criadas
-SELECT f.nome as fase, e.nome as etapa, e.ordem 
-FROM etapas e 
-JOIN fases f ON f.id = e.fase_id 
-WHERE f.nome = 'tracao' 
-ORDER BY e.ordem;
-
--- ============================================
--- ROLLBACK (SE NECESSÁRIO)
--- ============================================
-
-/*
--- Para reverter as mudanças, execute:
-
--- 1. Remover registros da timeline
-DELETE FROM projeto_timeline 
-WHERE etapa_id IN (
-    SELECT e.id FROM etapas e 
-    JOIN fases f ON f.id = e.fase_id 
-    WHERE f.nome = 'tracao'
-);
-
--- 2. Remover etapas
-DELETE FROM etapas 
-WHERE fase_id = (SELECT id FROM fases WHERE nome = 'tracao');
-
--- 3. Remover fase
-DELETE FROM fases WHERE nome = 'tracao';
-
--- 4. Restaurar constraint original
-ALTER TABLE fases 
-DROP CONSTRAINT IF EXISTS fases_nome_check;
-
-ALTER TABLE fases 
-ADD CONSTRAINT fases_nome_check 
-CHECK (nome IN ('diagnostico', 'posicionamento'));
-*/
+-- Commit
+COMMIT;
