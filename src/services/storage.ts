@@ -1,135 +1,54 @@
 // src/services/storage.ts
 /**
- * Serviço de Storage usando Supabase
- * Gerencia upload, download e manipulação de arquivos
- * ATUALIZADO: Removido Google Drive - Apenas Supabase Storage
+ * Serviço de Storage do Supabase
+ * Substitui completamente o Google Drive
+ * Implementação SIMPLES e direta
  */
 
 import { supabase } from '../lib/supabase';
+import type { UploadProgress } from '../types';
 
 /**
- * Tipos de arquivo suportados
+ * Serviço para gerenciar uploads e downloads de arquivos
  */
-export const SUPPORTED_FILE_TYPES = {
-  documents: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-  spreadsheets: ['application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv'],
-  images: ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
-} as const;
-
-/**
- * Configurações de upload
- */
-const UPLOAD_CONFIG = {
-  maxFileSize: 10 * 1024 * 1024, // 10MB
-  maxImageSize: 5 * 1024 * 1024, // 5MB
-  allowedExtensions: ['.pdf', '.doc', '.docx', '.xlsx', '.xls', '.csv', '.jpg', '.jpeg', '.png'],
-  buckets: {
-    projectFiles: 'project-files',
-    systemAssets: 'system-assets'
-  }
-} as const;
-
-/**
- * Interface para progresso de upload
- */
-export interface UploadProgress {
-  loaded: number;
-  total: number;
-  percentage: number;
-}
-
-/**
- * Classe de serviço para operações de storage
- */
-export class StorageService {
-  /**
-   * Valida o arquivo antes do upload
-   * @param file - Arquivo para validar
-   * @param isImage - Se é uma imagem
-   * @returns true se válido, throw error se inválido
-   */
-  private validateFile(file: File, isImage: boolean = false): boolean {
-    // Validar tamanho
-    const maxSize = isImage ? UPLOAD_CONFIG.maxImageSize : UPLOAD_CONFIG.maxFileSize;
-    if (file.size > maxSize) {
-      throw new Error(`Arquivo muito grande. Máximo: ${maxSize / 1024 / 1024}MB`);
-    }
-
-    // Validar extensão
-    const fileName = file.name.toLowerCase();
-    const hasValidExtension = UPLOAD_CONFIG.allowedExtensions.some(ext => 
-      fileName.endsWith(ext)
-    );
-
-    if (!hasValidExtension) {
-      throw new Error('Tipo de arquivo não suportado');
-    }
-
-    return true;
-  }
-
-  /**
-   * Gera um nome único para o arquivo
-   * @param originalName - Nome original do arquivo
-   * @param prefix - Prefixo opcional
-   * @returns Nome único do arquivo
-   */
-  private generateUniqueFileName(originalName: string, prefix?: string): string {
-    const timestamp = Date.now();
-    const randomStr = Math.random().toString(36).substring(2, 8);
-    const extension = originalName.split('.').pop();
-    const nameWithoutExt = originalName.split('.').slice(0, -1).join('.');
-    const sanitizedName = nameWithoutExt.replace(/[^a-zA-Z0-9-_]/g, '_');
-    
-    return prefix 
-      ? `${prefix}/${timestamp}_${randomStr}_${sanitizedName}.${extension}`
-      : `${timestamp}_${randomStr}_${sanitizedName}.${extension}`;
-  }
-
+class StorageService {
   /**
    * Faz upload de arquivo para o Supabase Storage
    * @param file - Arquivo para upload
-   * @param bucket - Nome do bucket
-   * @param path - Caminho opcional dentro do bucket
+   * @param bucket - Nome do bucket ('arquivos' ou 'sistema')
+   * @param path - Caminho no storage
    * @param onProgress - Callback de progresso
    * @returns Dados do arquivo uploaded
    */
   async uploadFile(
     file: File,
-    bucket: string = UPLOAD_CONFIG.buckets.projectFiles,
-    path?: string,
+    bucket: string,
+    path: string,
     onProgress?: (progress: UploadProgress) => void
   ): Promise<{ path: string; url: string }> {
     try {
-      // Validar arquivo
-      const isImage = file.type.startsWith('image/');
-      this.validateFile(file, isImage);
-
-      // Gerar nome único
-      const fileName = this.generateUniqueFileName(file.name, path);
-
-      // Simular progresso (Supabase não oferece progresso nativo)
+      // Simula progresso inicial
       if (onProgress) {
         onProgress({ loaded: 0, total: file.size, percentage: 0 });
       }
 
-      // Upload para Supabase
+      // Upload para Supabase Storage
       const { data, error } = await supabase.storage
         .from(bucket)
-        .upload(fileName, file, {
+        .upload(path, file, {
           cacheControl: '3600',
           upsert: false
         });
 
       if (error) throw error;
 
-      // Simular progresso completo
+      // Simula progresso completo
       if (onProgress) {
         onProgress({ loaded: file.size, total: file.size, percentage: 100 });
       }
 
-      // Gerar URL pública ou assinada
-      const url = isImage 
+      // Gera URL pública ou signed URL
+      const url = bucket === 'sistema' 
         ? this.getPublicUrl(bucket, data.path)
         : await this.getSignedUrl(bucket, data.path);
 
@@ -236,45 +155,6 @@ export class StorageService {
     if (error) throw error;
     return data;
   }
-
-  /**
-   * Verifica se arquivo existe
-   * @param bucket - Nome do bucket
-   * @param path - Caminho do arquivo
-   * @returns true se existe
-   */
-  async fileExists(bucket: string, path: string): Promise<boolean> {
-    try {
-      const { data } = await supabase.storage
-        .from(bucket)
-        .list(path.split('/').slice(0, -1).join('/'), {
-          limit: 1,
-          search: path.split('/').pop()
-        });
-      
-      return data ? data.length > 0 : false;
-    } catch {
-      return false;
-    }
-  }
-
-  /**
-   * Obtém metadados do arquivo
-   * @param bucket - Nome do bucket
-   * @param path - Caminho do arquivo
-   * @returns Metadados do arquivo
-   */
-  async getFileMetadata(bucket: string, path: string) {
-    const { data, error } = await supabase.storage
-      .from(bucket)
-      .list(path.split('/').slice(0, -1).join('/'), {
-        limit: 1,
-        search: path.split('/').pop()
-      });
-
-    if (error) throw error;
-    return data?.[0] || null;
-  }
 }
 
 // Instância única do serviço
@@ -292,31 +172,41 @@ export async function uploadProjectFile(
   projetoTimelineId: string,
   onProgress?: (progress: UploadProgress) => void
 ): Promise<{ path: string; url: string }> {
-  const path = `projetos/${projetoTimelineId}`;
-  return storageService.uploadFile(
-    file,
-    UPLOAD_CONFIG.buckets.projectFiles,
-    path,
-    onProgress
-  );
+  // Gera caminho único para o arquivo
+  const timestamp = Date.now();
+  const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+  const path = `projetos/${projetoTimelineId}/${timestamp}_${safeName}`;
+
+  return storageService.uploadFile(file, 'arquivos', path, onProgress);
 }
 
 /**
- * Função helper para upload de assets do sistema (logo, favicon)
- * @param file - Arquivo para upload
- * @param type - Tipo de asset ('logo' ou 'favicon')
+ * Função helper para upload de imagem do sistema (logo/favicon)
+ * @param file - Arquivo de imagem
+ * @param type - Tipo ('logo' ou 'favicon')
  * @param onProgress - Callback de progresso
- * @returns Dados do arquivo uploaded
+ * @returns Dados da imagem uploaded
  */
-export async function uploadSystemAsset(
+export async function uploadSystemImage(
   file: File,
   type: 'logo' | 'favicon',
   onProgress?: (progress: UploadProgress) => void
 ): Promise<{ path: string; url: string }> {
-  return storageService.uploadFile(
-    file,
-    UPLOAD_CONFIG.buckets.systemAssets,
-    type,
-    onProgress
-  );
+  // Validação básica de imagem
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Arquivo deve ser uma imagem');
+  }
+
+  // Limites de tamanho
+  const maxSize = type === 'logo' ? 2 * 1024 * 1024 : 500 * 1024; // 2MB logo, 500KB favicon
+  if (file.size > maxSize) {
+    throw new Error(`Arquivo muito grande. Máximo: ${maxSize / 1024 / 1024}MB`);
+  }
+
+  // Gera nome único
+  const timestamp = Date.now();
+  const extension = file.name.split('.').pop() || 'png';
+  const path = `${type}/${type}_${timestamp}.${extension}`;
+
+  return storageService.uploadFile(file, 'sistema', path, onProgress);
 }

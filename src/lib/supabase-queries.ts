@@ -1,7 +1,6 @@
 // src/lib/supabase-queries.ts
 /**
  * Queries reutilizáveis do Supabase
- * Centraliza todas as operações do banco de dados
  */
 
 import { supabase, handleSupabaseError } from './supabase';
@@ -13,10 +12,7 @@ import type {
   Arquivo,
   CreateArquivoData,
   StatusEtapa,
-  SistemaConfig,
-  DashboardData,
-  Etapa,
-  Fase
+  SistemaConfig
 } from '../types';
 
 // Queries para Clientes
@@ -75,39 +71,11 @@ export const clienteQueries = {
     
     if (error) handleSupabaseError(error);
     return data as Cliente;
-  },
-
-  /**
-   * Deleta cliente
-   */
-  async deletar(id: string) {
-    const { error } = await supabase
-      .from('clientes')
-      .delete()
-      .eq('id', id);
-    
-    if (error) handleSupabaseError(error);
   }
 };
 
 // Queries para Projetos
 export const projetoQueries = {
-  /**
-   * Lista todos os projetos
-   */
-  async listarTodos() {
-    const { data, error } = await supabase
-      .from('projetos')
-      .select(`
-        *,
-        cliente:clientes(*)
-      `)
-      .order('created_at', { ascending: false });
-    
-    if (error) handleSupabaseError(error);
-    return data as Projeto[];
-  },
-
   /**
    * Lista projetos por cliente
    */
@@ -126,7 +94,7 @@ export const projetoQueries = {
   },
 
   /**
-   * Busca projeto por ID
+   * Busca projeto por ID (dados básicos)
    */
   async buscarPorId(id: string) {
     const { data, error } = await supabase
@@ -143,27 +111,50 @@ export const projetoQueries = {
   },
 
   /**
-   * Cria novo projeto
+   * Busca projeto por ID com timeline
    */
-  async criar(projeto: Omit<Projeto, 'id' | 'created_at' | 'updated_at' | 'cliente'>) {
+  async buscarComTimeline(id: string) {
     const { data, error } = await supabase
       .from('projetos')
-      .insert(projeto)
-      .select()
+      .select(`
+        *,
+        cliente:clientes(*),
+        timeline:projeto_timeline(
+          *,
+          etapa:etapas(
+            *,
+            fase:fases(*)
+          ),
+          arquivos(*)
+        )
+      `)
+      .eq('id', id)
       .single();
     
     if (error) handleSupabaseError(error);
-    return data as Projeto;
+    
+    // Ordena a timeline por fase.ordem e depois por etapa.ordem
+    if (data?.timeline) {
+      data.timeline.sort((a: any, b: any) => {
+        // Primeiro ordena por fase
+        const faseComparison = (a.etapa?.fase?.ordem || 0) - (b.etapa?.fase?.ordem || 0);
+        if (faseComparison !== 0) return faseComparison;
+        
+        // Depois ordena por etapa dentro da mesma fase
+        return (a.etapa?.ordem || 0) - (b.etapa?.ordem || 0);
+      });
+    }
+    
+    return data;
   },
 
   /**
-   * Atualiza projeto
+   * Cria novo projeto
    */
-  async atualizar(id: string, updates: Partial<Projeto>) {
+  async criar(projeto: Omit<Projeto, 'id' | 'created_at' | 'updated_at'>) {
     const { data, error } = await supabase
       .from('projetos')
-      .update(updates)
-      .eq('id', id)
+      .insert(projeto)
       .select()
       .single();
     
@@ -175,47 +166,6 @@ export const projetoQueries = {
 // Queries para Timeline
 export const timelineQueries = {
   /**
-   * Lista timeline completa por projeto
-   */
-  async listarPorProjeto(projetoId: string) {
-    const { data, error } = await supabase
-      .from('projeto_timeline')
-      .select(`
-        *,
-        etapa:etapas(
-          *,
-          fase:fases(*)
-        )
-      `)
-      .eq('projeto_id', projetoId)
-      .order('etapa(fase(ordem)), etapa(ordem)');
-    
-    if (error) handleSupabaseError(error);
-    return data as ProjetoTimeline[];
-  },
-
-  /**
-   * Busca timeline por projeto e fase
-   */
-  async buscarPorProjetoFase(projetoId: string, faseNome: string) {
-    const { data, error } = await supabase
-      .from('projeto_timeline')
-      .select(`
-        *,
-        etapa:etapas!inner(
-          *,
-          fase:fases!inner(*)
-        )
-      `)
-      .eq('projeto_id', projetoId)
-      .eq('etapa.fase.nome', faseNome)
-      .order('etapa(ordem)');
-    
-    if (error) handleSupabaseError(error);
-    return data as ProjetoTimeline[];
-  },
-
-  /**
    * Atualiza status de uma etapa
    */
   async atualizarStatus(
@@ -223,25 +173,23 @@ export const timelineQueries = {
     status: StatusEtapa,
     observacoes?: string
   ) {
-    const updateData: any = { 
-      status,
-      observacoes,
-      updated_at: new Date().toISOString()
-    };
-
-    // Adiciona datas baseadas no status
-    if (status === 'em_andamento' && !updateData.data_inicio) {
-      updateData.data_inicio = new Date().toISOString();
-    } else if (status === 'concluido') {
-      updateData.data_conclusao = new Date().toISOString();
-    } else if (status === 'pendente') {
-      updateData.data_inicio = null;
-      updateData.data_conclusao = null;
+    const updates: any = { status };
+    
+    if (observacoes !== undefined) {
+      updates.observacoes = observacoes;
     }
-
+    
+    if (status === 'em_andamento' && !updates.data_inicio) {
+      updates.data_inicio = new Date().toISOString();
+    }
+    
+    if (status === 'concluido') {
+      updates.data_conclusao = new Date().toISOString();
+    }
+    
     const { data, error } = await supabase
       .from('projeto_timeline')
-      .update(updateData)
+      .update(updates)
       .eq('id', projetoTimelineId)
       .select()
       .single();
@@ -251,24 +199,34 @@ export const timelineQueries = {
   },
 
   /**
-   * Cria timeline inicial para projeto
+   * Busca timeline por projeto e fase - CORRIGIDO
    */
-  async criarTimelineInicial(projetoId: string, etapas: Etapa[]) {
-    const timelineItems = etapas.map(etapa => ({
-      projeto_id: projetoId,
-      etapa_id: etapa.id,
-      status: 'pendente' as StatusEtapa
-    }));
-
-    const { error } = await supabase
+  async buscarPorProjetoFase(projetoId: string, faseNome: string) {
+    const { data, error } = await supabase
       .from('projeto_timeline')
-      .insert(timelineItems);
+      .select(`
+        *,
+        etapa:etapas!inner(
+          *,
+          fase:fases!inner(*)
+        ),
+        arquivos(*)
+      `)
+      .eq('projeto_id', projetoId)
+      .eq('etapa.fase.nome', faseNome);
     
     if (error) handleSupabaseError(error);
+    
+    // Ordena por etapa.ordem no JavaScript
+    const sortedData = data?.sort((a: any, b: any) => {
+      return (a.etapa?.ordem || 0) - (b.etapa?.ordem || 0);
+    });
+    
+    return sortedData;
   }
 };
 
-// Queries para Arquivos
+// Queries para Arquivos - ATUALIZADO SEM GOOGLE DRIVE
 export const arquivoQueries = {
   /**
    * Lista arquivos por timeline
@@ -281,11 +239,68 @@ export const arquivoQueries = {
       .order('created_at', { ascending: false });
     
     if (error) handleSupabaseError(error);
-    return data as Arquivo[];
+    
+    // Para cada arquivo com storage_path, gera URL assinada se necessário
+    const arquivosComUrls = await Promise.all(
+      (data || []).map(async (arquivo) => {
+        // Se é um link externo, mantém a URL original
+        if (arquivo.tipo === 'link' || arquivo.bucket_name === 'links') {
+          return arquivo;
+        }
+        
+        // Se tem storage_path mas não tem URL válida, gera nova URL assinada
+        if (arquivo.storage_path && arquivo.bucket_name) {
+          try {
+            const url = await storageService.getSignedUrl(
+              arquivo.bucket_name,
+              arquivo.storage_path,
+              3600 // 1 hora
+            );
+            return { ...arquivo, storage_url: url };
+          } catch (err) {
+            console.error('Erro ao gerar URL assinada:', err);
+            return arquivo;
+          }
+        }
+        
+        return arquivo;
+      })
+    );
+    
+    return arquivosComUrls as Arquivo[];
   },
 
   /**
-   * Cria registro de arquivo
+   * Busca arquivo por ID
+   */
+  async buscarPorId(id: string) {
+    const { data, error } = await supabase
+      .from('arquivos')
+      .select('*')
+      .eq('id', id)
+      .single();
+    
+    if (error) handleSupabaseError(error);
+    
+    // Gera URL assinada se necessário
+    if (data && data.storage_path && data.bucket_name && data.tipo !== 'link') {
+      try {
+        const url = await storageService.getSignedUrl(
+          data.bucket_name,
+          data.storage_path,
+          3600
+        );
+        data.storage_url = url;
+      } catch (err) {
+        console.error('Erro ao gerar URL assinada:', err);
+      }
+    }
+    
+    return data as Arquivo;
+  },
+
+  /**
+   * Cria novo arquivo
    */
   async criar(arquivo: CreateArquivoData) {
     const { data, error } = await supabase
@@ -299,262 +314,141 @@ export const arquivoQueries = {
   },
 
   /**
-   * Deleta arquivo
+   * Remove arquivo
    */
-  async deletar(id: string) {
-    // Busca arquivo para obter path do storage
-    const { data: arquivo, error: fetchError } = await supabase
-      .from('arquivos')
-      .select('storage_path, bucket_name')
-      .eq('id', id)
-      .single();
+  async remover(id: string) {
+    // Busca o arquivo primeiro para deletar do storage
+    const arquivo = await this.buscarPorId(id);
     
-    if (fetchError) handleSupabaseError(fetchError);
-
-    // Deleta do storage se existir
-    if (arquivo?.storage_path && arquivo?.bucket_name) {
+    // Se tem arquivo no storage, deleta
+    if (arquivo && arquivo.storage_path && arquivo.bucket_name && arquivo.tipo !== 'link') {
       try {
         await storageService.deleteFile(arquivo.bucket_name, arquivo.storage_path);
-      } catch (error) {
-        console.error('Erro ao deletar arquivo do storage:', error);
+      } catch (err) {
+        console.error('Erro ao deletar arquivo do storage:', err);
       }
     }
-
-    // Deleta registro do banco
+    
+    // Deleta do banco
     const { error } = await supabase
       .from('arquivos')
       .delete()
       .eq('id', id);
     
     if (error) handleSupabaseError(error);
-  }
-};
-
-// Queries para Dashboard
-export const dashboardQueries = {
-  /**
-   * Obtém dados gerais do dashboard
-   */
-  async getDashboardData(): Promise<DashboardData> {
-    try {
-      // Busca total de projetos
-      const { count: totalProjetos } = await supabase
-        .from('projetos')
-        .select('*', { count: 'exact', head: true });
-
-      // Busca projetos ativos
-      const { count: projetosAtivos } = await supabase
-        .from('projetos')
-        .select('*', { count: 'exact', head: true })
-        .eq('ativo', true);
-
-      // Busca estatísticas de timeline
-      const { data: timelineStats } = await supabase
-        .from('projeto_timeline')
-        .select('status');
-
-      let etapasConcluidas = 0;
-      let etapasPendentes = 0;
-      let etapasEmAndamento = 0;
-
-      if (timelineStats) {
-        timelineStats.forEach(item => {
-          switch (item.status) {
-            case 'concluido':
-              etapasConcluidas++;
-              break;
-            case 'pendente':
-              etapasPendentes++;
-              break;
-            case 'em_andamento':
-              etapasEmAndamento++;
-              break;
-          }
-        });
-      }
-
-      return {
-        totalProjetos: totalProjetos || 0,
-        projetosAtivos: projetosAtivos || 0,
-        etapasConcluidas,
-        etapasPendentes,
-        etapasEmAndamento
-      };
-    } catch (error) {
-      console.error('Erro ao buscar dados do dashboard:', error);
-      return {
-        totalProjetos: 0,
-        projetosAtivos: 0,
-        etapasConcluidas: 0,
-        etapasPendentes: 0,
-        etapasEmAndamento: 0
-      };
-    }
   },
 
   /**
-   * Busca projetos recentes
+   * Atualiza arquivo
    */
-  async getRecentProjects(limit: number = 5): Promise<Projeto[]> {
+  async atualizar(id: string, updates: Partial<Arquivo>) {
     const { data, error } = await supabase
-      .from('projetos')
-      .select(`
-        *,
-        cliente:clientes(*)
-      `)
-      .order('created_at', { ascending: false })
-      .limit(limit);
+      .from('arquivos')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single();
     
-    if (error) {
-      console.error('Erro ao buscar projetos recentes:', error);
-      return [];
-    }
-    
-    return data as Projeto[];
-  },
-
-  /**
-   * Busca estatísticas por cliente
-   */
-  async getClientStats(clienteId: string) {
-    const { data: projetos } = await supabase
-      .from('projetos')
-      .select('id')
-      .eq('cliente_id', clienteId);
-
-    if (!projetos) return null;
-
-    const projetoIds = projetos.map(p => p.id);
-
-    const { data: timeline } = await supabase
-      .from('projeto_timeline')
-      .select('status')
-      .in('projeto_id', projetoIds);
-
-    let completed = 0;
-    let pending = 0;
-    let inProgress = 0;
-
-    timeline?.forEach(item => {
-      switch (item.status) {
-        case 'concluido':
-          completed++;
-          break;
-        case 'pendente':
-          pending++;
-          break;
-        case 'em_andamento':
-          inProgress++;
-          break;
-      }
-    });
-
-    return {
-      totalProjects: projetos.length,
-      completedSteps: completed,
-      pendingSteps: pending,
-      inProgressSteps: inProgress
-    };
+    if (error) handleSupabaseError(error);
+    return data as Arquivo;
   }
 };
 
-// Queries para Sistema Config
+// Subscriptions em tempo real
+export const realtimeSubscriptions = {
+  /**
+   * Observa mudanças na timeline de um projeto
+   */
+  subscribeToProjectTimeline(
+    projetoId: string, 
+    callback: (payload: any) => void
+  ) {
+    return supabase
+      .channel(`projeto-timeline-${projetoId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'projeto_timeline',
+          filter: `projeto_id=eq.${projetoId}`
+        },
+        callback
+      )
+      .subscribe();
+  },
+
+  /**
+   * Observa novos arquivos
+   */
+  subscribeToNewFiles(
+    projetoId: string,
+    callback: (payload: any) => void
+  ) {
+    return supabase
+      .channel(`projeto-arquivos-${projetoId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'arquivos'
+        },
+        callback
+      )
+      .subscribe();
+  }
+  
+};
+
+// Queries para configurações do sistema
 export const sistemaConfigQueries = {
   /**
    * Busca configurações do sistema
    */
-  async buscar(): Promise<SistemaConfig | null> {
+  async buscar() {
     const { data, error } = await supabase
       .from('sistema_config')
       .select('*')
       .single();
     
-    if (error) {
-      console.error('Erro ao buscar configurações:', error);
-      return null;
-    }
-    
+    if (error) handleSupabaseError(error);
     return data as SistemaConfig;
   },
 
   /**
    * Atualiza logo
    */
-  async atualizarLogo(logoUrl: string, storagePath: string) {
-    const { error } = await supabase
+  async atualizarLogo(logoUrl: string, logoDriveId: string) {
+    const { data, error } = await supabase
       .from('sistema_config')
       .update({
         logo_url: logoUrl,
-        logo_storage_path: storagePath,
-        updated_at: new Date().toISOString()
+        logo_drive_id: logoDriveId,
       })
-      .eq('id', '00000000-0000-0000-0000-000000000000');
+      .eq('id', '00000000-0000-0000-0000-000000000000')
+      .select()
+      .single();
     
     if (error) handleSupabaseError(error);
+    return data as SistemaConfig;
   },
 
   /**
    * Atualiza favicon
    */
-  async atualizarFavicon(faviconUrl: string, storagePath: string) {
-    const { error } = await supabase
+  async atualizarFavicon(faviconUrl: string, faviconDriveId: string) {
+    const { data, error } = await supabase
       .from('sistema_config')
       .update({
         favicon_url: faviconUrl,
-        favicon_storage_path: storagePath,
-        updated_at: new Date().toISOString()
+        favicon_drive_id: faviconDriveId,
       })
-      .eq('id', '00000000-0000-0000-0000-000000000000');
+      .eq('id', '00000000-0000-0000-0000-000000000000')
+      .select()
+      .single();
     
     if (error) handleSupabaseError(error);
-  }
-};
-
-// Queries para Fases e Etapas
-export const faseQueries = {
-  /**
-   * Lista todas as fases
-   */
-  async listarTodas(): Promise<Fase[]> {
-    const { data, error } = await supabase
-      .from('fases')
-      .select('*')
-      .order('ordem');
-    
-    if (error) handleSupabaseError(error);
-    return data as Fase[];
-  },
-
-  /**
-   * Lista etapas por fase
-   */
-  async listarEtapasPorFase(faseNome: string): Promise<Etapa[]> {
-    const { data, error } = await supabase
-      .from('etapas')
-      .select(`
-        *,
-        fase:fases!inner(*)
-      `)
-      .eq('fase.nome', faseNome)
-      .order('ordem');
-    
-    if (error) handleSupabaseError(error);
-    return data as Etapa[];
-  },
-
-  /**
-   * Lista todas as etapas
-   */
-  async listarTodasEtapas(): Promise<Etapa[]> {
-    const { data, error } = await supabase
-      .from('etapas')
-      .select(`
-        *,
-        fase:fases(*)
-      `)
-      .order('fase(ordem), ordem');
-    
-    if (error) handleSupabaseError(error);
-    return data as Etapa[];
+    return data as SistemaConfig;
   }
 };

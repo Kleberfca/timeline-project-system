@@ -1,218 +1,95 @@
 // src/lib/supabase.ts
 /**
- * Cliente Supabase e funções auxiliares
- * Configuração centralizada do Supabase
+ * Configuração e cliente do Supabase
+ * Gerencia conexão com banco de dados e autenticação
  */
 
 import { createClient } from '@supabase/supabase-js';
+import type { Database } from '../types/database';
 
-// Variáveis de ambiente
+// Variáveis de ambiente - devem ser configuradas no .env
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-// Validação das variáveis
+// ADICIONE ESTE CONSOLE.LOG PARA DEBUG
+console.log('Supabase Config:', {
+  url: supabaseUrl,
+  key: supabaseAnonKey ? 'Key exists' : 'Key missing'
+});
+
+// ... resto do código ...
+
 if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error('Missing Supabase environment variables');
+  throw new Error('Supabase URL e Anon Key são obrigatórios!');
 }
 
-// Cliente Supabase
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+// Cliente Supabase com tipagem TypeScript
+export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   auth: {
-    persistSession: true,
     autoRefreshToken: true,
+    persistSession: true,
     detectSessionInUrl: true
-  },
-  global: {
-    headers: {
-      'x-application-name': 'timeline-project-system'
-    }
   }
 });
 
-/**
- * Tipo de erro do Supabase
- */
-export interface SupabaseError {
-  message: string;
-  details?: string;
-  hint?: string;
-  code?: string;
-}
+// Helpers para operações comuns
 
 /**
- * Handler de erro padronizado
+ * Verifica se o usuário está autenticado
  */
-export function handleSupabaseError(error: any): never {
-  console.error('Supabase error:', error);
-  
-  let message = 'Ocorreu um erro inesperado';
-  
-  if (error?.message) {
-    message = error.message;
-  }
-  
-  // Tradução de erros comuns
-  if (message.includes('Invalid login credentials')) {
-    message = 'Email ou senha inválidos';
-  } else if (message.includes('Email not confirmed')) {
-    message = 'Email não confirmado. Verifique sua caixa de entrada';
-  } else if (message.includes('User already registered')) {
-    message = 'Usuário já cadastrado';
-  } else if (message.includes('Password should be at least')) {
-    message = 'A senha deve ter pelo menos 6 caracteres';
-  } else if (message.includes('Network request failed')) {
-    message = 'Erro de conexão. Verifique sua internet';
-  } else if (message.includes('duplicate key')) {
-    message = 'Registro duplicado';
-  } else if (message.includes('violates foreign key')) {
-    message = 'Não é possível excluir este registro pois existem dados relacionados';
-  } else if (message.includes('permission denied')) {
-    message = 'Você não tem permissão para realizar esta ação';
-  }
-  
-  throw new Error(message);
-}
-
-/**
- * Verifica se usuário está autenticado
- */
-export async function checkAuth() {
-  const { data: { session }, error } = await supabase.auth.getSession();
-  
-  if (error) {
-    handleSupabaseError(error);
-  }
-  
-  return session;
-}
-
-/**
- * Obtém usuário atual
- */
-export async function getCurrentUser() {
-  const { data: { user }, error } = await supabase.auth.getUser();
-  
-  if (error) {
-    handleSupabaseError(error);
-  }
-  
+export const checkAuth = async () => {
+  const { data: { user } } = await supabase.auth.getUser();
   return user;
-}
+};
 
 /**
- * Helper para upload de arquivos
+ * Busca dados do perfil do usuário
  */
-export async function uploadFile(
-  bucket: string,
-  path: string,
-  file: File,
-  options?: {
-    cacheControl?: string;
-    contentType?: string;
-    upsert?: boolean;
-  }
-) {
-  const { data, error } = await supabase.storage
-    .from(bucket)
-    .upload(path, file, {
-      cacheControl: options?.cacheControl || '3600',
-      contentType: options?.contentType,
-      upsert: options?.upsert || false
-    });
+export const getUserProfile = async (userId: string) => {
+  const { data, error } = await supabase
+    .from('users')
+    .select('*')
+    .eq('id', userId)
+    .single();
 
-  if (error) {
-    handleSupabaseError(error);
-  }
-
+  if (error) throw error;
   return data;
-}
+};
 
 /**
- * Helper para download de arquivos
+ * Helpers para Row Level Security (RLS)
  */
-export async function downloadFile(bucket: string, path: string) {
-  const { data, error } = await supabase.storage
-    .from(bucket)
-    .download(path);
+export const enableRLS = async (tableName: string) => {
+  // Este código seria executado apenas no setup inicial
+  // RLS deve ser configurado diretamente no Supabase Dashboard
+  console.log(`RLS deve ser habilitado para a tabela ${tableName} no Supabase Dashboard`);
+};
 
-  if (error) {
-    handleSupabaseError(error);
+// Tipos de erro personalizados
+export class SupabaseError extends Error {
+  constructor(
+    message: string,
+    public code?: string,
+    public details?: any
+  ) {
+    super(message);
+    this.name = 'SupabaseError';
   }
-
-  return data;
 }
 
 /**
- * Helper para obter URL pública
+ * Wrapper para tratamento de erros do Supabase
  */
-export function getPublicUrl(bucket: string, path: string) {
-  const { data } = supabase.storage
-    .from(bucket)
-    .getPublicUrl(path);
-
-  return data.publicUrl;
-}
-
-/**
- * Helper para criar URL assinada
- */
-export async function createSignedUrl(
-  bucket: string,
-  path: string,
-  expiresIn: number = 3600
-) {
-  const { data, error } = await supabase.storage
-    .from(bucket)
-    .createSignedUrl(path, expiresIn);
-
-  if (error) {
-    handleSupabaseError(error);
+export const handleSupabaseError = (error: any): never => {
+  if (error.code === 'PGRST116') {
+    throw new SupabaseError('Registro não encontrado', error.code, error);
   }
-
-  return data.signedUrl;
-}
-
-/**
- * Realtime subscription helper
- */
-export function subscribeToTable(
-  table: string,
-  callback: (payload: any) => void,
-  filter?: { column: string; value: string }
-) {
-  const channel = filter
-    ? supabase
-        .channel(`${table}_changes`)
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table,
-            filter: `${filter.column}=eq.${filter.value}`
-          },
-          callback
-        )
-    : supabase
-        .channel(`${table}_changes`)
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table
-          },
-          callback
-        );
-
-  channel.subscribe();
-
-  return channel;
-}
-
-/**
- * Função para desinscrever do realtime
- */
-export async function unsubscribe(channel: any) {
-  await supabase.removeChannel(channel);
-}
+  if (error.code === '23505') {
+    throw new SupabaseError('Registro duplicado', error.code, error);
+  }
+  if (error.code === '42501') {
+    throw new SupabaseError('Permissão negada', error.code, error);
+  }
+  
+  throw new SupabaseError(error.message || 'Erro desconhecido', error.code, error);
+};

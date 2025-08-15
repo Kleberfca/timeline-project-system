@@ -1,202 +1,191 @@
 // src/components/FileUpload/FileUpload.tsx
 /**
  * Componente de upload de arquivos
- * Suporta drag and drop e validação
+ * Atualizado para usar Supabase Storage
+ * Remove completamente dependência do Google Drive
  */
 
 import React, { useState, useRef } from 'react';
-import { storageService } from '../../services/storage';
 import { arquivoQueries } from '../../lib/supabase-queries';
-import { useNotification } from '../../contexts/NotificationContext';
+import { uploadProjectFile } from '../../services/storage';
 import { useAuth } from '../../contexts/AuthContext';
+import { useNotification } from '../../contexts/NotificationContext';
 import type { TipoArquivo, UploadProgress } from '../../types';
 
 interface FileUploadProps {
   projetoTimelineId: string;
   onUploadComplete?: () => void;
-  maxSize?: number; // em bytes
-  acceptedTypes?: string[];
 }
+
+const ALLOWED_FILE_TYPES = {
+  'application/pdf': 'pdf',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.ms-excel': 'xlsx',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'text/csv': 'csv'
+} as const;
 
 export const FileUpload: React.FC<FileUploadProps> = ({
   projetoTimelineId,
-  onUploadComplete,
-  maxSize = 10 * 1024 * 1024, // 10MB default
-  acceptedTypes = ['.pdf', '.doc', '.docx', '.xlsx', '.xls', '.csv']
+  onUploadComplete
 }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { showNotification } = useNotification();
   const { user } = useAuth();
+  const { showNotification } = useNotification();
 
   /**
-   * Detecta tipo de arquivo
+   * Valida tipo de arquivo
    */
-  const getFileType = (fileName: string): TipoArquivo => {
-    const extension = fileName.split('.').pop()?.toLowerCase();
-    switch (extension) {
-      case 'pdf': return 'pdf';
-      case 'doc': return 'doc';
-      case 'docx': return 'docx';
-      case 'xlsx':
-      case 'xls': return 'xlsx';
-      case 'csv': return 'csv';
-      default: return 'link';
-    }
-  };
-
-  /**
-   * Valida arquivo
-   */
-  const validateFile = (file: File): boolean => {
-    // Validar tamanho
-    if (file.size > maxSize) {
-      showNotification('error', `Arquivo muito grande. Máximo: ${maxSize / 1024 / 1024}MB`);
-      return false;
-    }
-
-    // Validar tipo
-    const fileName = file.name.toLowerCase();
-    const isValidType = acceptedTypes.some(type => fileName.endsWith(type));
-    if (!isValidType) {
-      showNotification('error', 'Tipo de arquivo não suportado');
-      return false;
-    }
-
-    return true;
+  const validateFileType = (file: File): TipoArquivo | null => {
+    const mimeType = file.type as keyof typeof ALLOWED_FILE_TYPES;
+    return ALLOWED_FILE_TYPES[mimeType] || null;
   };
 
   /**
    * Processa upload do arquivo
    */
-  const handleUpload = async (file: File) => {
-    if (!validateFile(file)) return;
+  const handleFileUpload = async (file: File) => {
+    const fileType = validateFileType(file);
+    
+    if (!fileType) {
+      showNotification('error', 'Tipo de arquivo não permitido. Use PDF, Word, Excel ou CSV.');
+      return;
+    }
+
+    // Limite de tamanho: 10MB
+    if (file.size > 10 * 1024 * 1024) {
+      showNotification('error', 'Arquivo muito grande. Tamanho máximo: 10MB');
+      return;
+    }
 
     try {
       setUploading(true);
       setUploadProgress({ loaded: 0, total: file.size, percentage: 0 });
 
-      // Upload para storage
-      const { path, url } = await storageService.uploadFile(
+      // Upload para Supabase Storage
+      const uploadResult = await uploadProjectFile(
         file,
-        'project-files',
-        `projetos/${projetoTimelineId}`,
+        projetoTimelineId,
         (progress) => setUploadProgress(progress)
       );
 
-      // Salvar no banco
+      // Registra no banco
       await arquivoQueries.criar({
         projeto_timeline_id: projetoTimelineId,
         nome: file.name,
-        tipo: getFileType(file.name),
+        tipo: fileType,
         tamanho: file.size,
-        storage_path: path,
-        storage_url: url,
-        bucket_name: 'project-files',
-        uploaded_by: user?.id || ''
+        storage_path: uploadResult.path,
+        storage_url: uploadResult.url,
+        bucket_name: 'arquivos',
+        uploaded_by: user!.id
       });
 
       showNotification('success', 'Arquivo enviado com sucesso!');
       onUploadComplete?.();
-    } catch (error: any) {
-      console.error('Erro no upload:', error);
-      showNotification('error', error.message || 'Erro ao enviar arquivo');
-    } finally {
-      setUploading(false);
-      setUploadProgress(null);
+      
+      // Reset do input
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
+    } catch (err: any) {
+      console.error('Erro no upload:', err);
+      showNotification('error', err.message || 'Erro ao fazer upload do arquivo');
+    } finally {
+      setUploading(false);
+      setUploadProgress(null);
     }
   };
 
   /**
-   * Handle file selection
+   * Handle de arquivos selecionados
    */
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      handleUpload(file);
+    const files = e.target.files;
+    if (files && files[0]) {
+      handleFileUpload(files[0]);
     }
   };
 
   /**
-   * Handle drag over
+   * Drag and drop handlers
    */
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(true);
   };
 
-  /**
-   * Handle drag leave
-   */
   const handleDragLeave = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
   };
 
-  /**
-   * Handle drop
-   */
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
 
-    const file = e.dataTransfer.files[0];
-    if (file) {
-      handleUpload(file);
+    const files = e.dataTransfer.files;
+    if (files && files[0]) {
+      handleFileUpload(files[0]);
     }
   };
 
   /**
-   * Handle link upload
+   * Handle de upload de link
    */
-  const handleLinkUpload = () => {
-    const url = prompt('Digite o URL do arquivo:');
+  const handleLinkUpload = async () => {
+    const url = prompt('Digite o URL do repositório ou documento:');
     if (!url) return;
 
-    // Validar URL
+    // Validação básica de URL
     try {
       new URL(url);
     } catch {
-      showNotification('error', 'URL inválido');
+      showNotification('error', 'URL inválida');
       return;
     }
 
-    // Salvar como link
-    arquivoQueries.criar({
-      projeto_timeline_id: projetoTimelineId,
-      nome: url.split('/').pop() || 'Link',
-      tipo: 'link',
-      storage_url: url,
-      uploaded_by: user?.id || ''
-    }).then(() => {
+    try {
+      setUploading(true);
+
+      // Cria um "arquivo" virtual para links
+      await arquivoQueries.criar({
+        projeto_timeline_id: projetoTimelineId,
+        nome: url,
+        tipo: 'link' as TipoArquivo,
+        storage_url: url,
+        bucket_name: 'links',
+        uploaded_by: user!.id
+      });
+
       showNotification('success', 'Link adicionado com sucesso!');
       onUploadComplete?.();
-    }).catch((error) => {
-      showNotification('error', 'Erro ao adicionar link');
-      console.error(error);
-    });
+    } catch (err: any) {
+      showNotification('error', err.message || 'Erro ao salvar link');
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
-    <div className="space-y-4">
-      {/* Área de upload */}
+    <div className="space-y-3">
+      {/* Área de drag and drop */}
       <div
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={`
-          relative border-2 border-dashed rounded-professional p-8
-          text-center cursor-pointer transition-all duration-300
+          relative border-2 border-dashed rounded-lg p-6 text-center
+          transition-all duration-200
           ${isDragging 
             ? 'border-brand-blue bg-blue-50' 
             : 'border-brand-light hover:border-brand-gray'
           }
-          ${uploading ? 'opacity-50 cursor-not-allowed' : ''}
+          ${uploading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
         `}
         onClick={() => !uploading && fileInputRef.current?.click()}
       >
@@ -204,7 +193,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
           ref={fileInputRef}
           type="file"
           className="hidden"
-          accept={acceptedTypes.join(',')}
+          accept=".pdf,.doc,.docx,.xlsx,.xls,.csv"
           onChange={handleFileSelect}
           disabled={uploading}
         />
@@ -231,7 +220,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
           }
         </p>
         <p className="text-xs text-brand-light mt-1">
-          {acceptedTypes.join(', ')} (máx. {maxSize / 1024 / 1024}MB)
+          PDF, Word, Excel ou CSV (máx. 10MB)
         </p>
 
         {/* Barra de progresso */}
@@ -255,16 +244,13 @@ export const FileUpload: React.FC<FileUploadProps> = ({
         type="button"
         onClick={handleLinkUpload}
         disabled={uploading}
-        className="w-full py-2 px-4 border border-brand-light rounded-professional 
-                 text-sm text-brand-gray hover:bg-brand-lighter 
-                 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full py-2 px-4 border border-brand-light rounded-lg text-sm text-brand-gray hover:bg-brand-lighter transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
       >
         <div className="flex items-center justify-center space-x-2">
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} 
-                  d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
           </svg>
-          <span>Adicionar link externo</span>
+          <span>Adicionar link de repositório</span>
         </div>
       </button>
 

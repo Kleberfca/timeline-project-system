@@ -1,11 +1,10 @@
 // src/components/FileUpload/FileList.tsx
 /**
- * Componente para listar arquivos de uma etapa
- * Suporta modo compacto para cards
- * Design profissional e responsivo
+ * Lista de arquivos com opções de visualização e download
+ * ATUALIZADO: Remove dependência do Google Drive
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { arquivoQueries } from '../../lib/supabase-queries';
 import { useNotification } from '../../contexts/NotificationContext';
 import type { Arquivo } from '../../types';
@@ -14,28 +13,27 @@ interface FileListProps {
   projetoTimelineId: string;
   canDelete?: boolean;
   onDelete?: () => void;
-  compact?: boolean; // Modo compacto para cards
 }
 
 export const FileList: React.FC<FileListProps> = ({
   projetoTimelineId,
   canDelete = false,
-  onDelete,
-  compact = false
+  onDelete
 }) => {
-  const [files, setFiles] = useState<Arquivo[]>([]);
+  const [arquivos, setArquivos] = useState<Arquivo[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const { showNotification } = useNotification();
 
-  /**
-   * Carrega lista de arquivos
-   */
-  const loadFiles = async () => {
+  useEffect(() => {
+    loadArquivos();
+  }, [projetoTimelineId]);
+
+  const loadArquivos = async () => {
     try {
       setLoading(true);
       const data = await arquivoQueries.listarPorTimeline(projetoTimelineId);
-      setFiles(data);
+      setArquivos(data);
     } catch (error) {
       console.error('Erro ao carregar arquivos:', error);
       showNotification('error', 'Erro ao carregar arquivos');
@@ -44,195 +42,156 @@ export const FileList: React.FC<FileListProps> = ({
     }
   };
 
-  useEffect(() => {
-    loadFiles();
-  }, [projetoTimelineId]);
-
   /**
-   * Deleta arquivo
+   * Remove arquivo
    */
   const handleDelete = async (arquivo: Arquivo) => {
-    if (!confirm(`Deseja excluir o arquivo "${arquivo.nome}"?`)) return;
+    if (!confirm(`Deseja remover o arquivo "${arquivo.nome}"?`)) return;
 
     try {
       setDeletingId(arquivo.id);
-      await arquivoQueries.deletar(arquivo.id);
-      showNotification('success', 'Arquivo excluído com sucesso!');
-      loadFiles();
+      await arquivoQueries.remover(arquivo.id);
+      showNotification('success', 'Arquivo removido com sucesso');
+      await loadArquivos();
       onDelete?.();
-    } catch (error) {
-      console.error('Erro ao deletar arquivo:', error);
-      showNotification('error', 'Erro ao excluir arquivo');
+    } catch (error: any) {
+      showNotification('error', error.message || 'Erro ao remover arquivo');
     } finally {
       setDeletingId(null);
     }
   };
 
   /**
-   * Abre arquivo em nova aba
-   */
-  const handleOpen = (arquivo: Arquivo) => {
-    if (arquivo.storage_url) {
-      window.open(arquivo.storage_url, '_blank');
-    }
-  };
-
-  /**
-   * Obtém ícone baseado no tipo de arquivo
-   */
-  const getFileIcon = (tipo: string) => {
-    switch (tipo) {
-      case 'pdf':
-        return '📄';
-      case 'doc':
-      case 'docx':
-        return '📝';
-      case 'xlsx':
-      case 'xls':
-        return '📊';
-      case 'csv':
-        return '📈';
-      case 'link':
-        return '🔗';
-      default:
-        return '📎';
-    }
-  };
-
-  /**
    * Formata tamanho do arquivo
    */
-  const formatFileSize = (bytes?: number) => {
+  const formatFileSize = (bytes?: number): string => {
     if (!bytes) return '-';
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    if (bytes === 0) return '0 Bytes';
-    const i = Math.floor(Math.log(bytes) / Math.log(1024));
-    return Math.round(bytes / Math.pow(1024, i) * 100) / 100 + ' ' + sizes[i];
+    
+    const units = ['B', 'KB', 'MB', 'GB'];
+    let size = bytes;
+    let unitIndex = 0;
+    
+    while (size >= 1024 && unitIndex < units.length - 1) {
+      size /= 1024;
+      unitIndex++;
+    }
+    
+    return `${size.toFixed(1)} ${units[unitIndex]}`;
+  };
+
+  /**
+   * Retorna ícone baseado no tipo do arquivo
+   */
+  const getFileIcon = (tipo: string) => {
+    const icons: Record<string, JSX.Element> = {
+      pdf: (
+        <svg className="h-5 w-5 text-red-600" fill="currentColor" viewBox="0 0 20 20">
+          <path fillRule="evenodd" d="M4 4a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-5L9 2H4z" clipRule="evenodd" />
+        </svg>
+      ),
+      doc: (
+        <svg className="h-5 w-5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+          <path fillRule="evenodd" d="M4 4a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-5L9 2H4z" clipRule="evenodd" />
+        </svg>
+      ),
+      docx: (
+        <svg className="h-5 w-5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+          <path fillRule="evenodd" d="M4 4a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-5L9 2H4z" clipRule="evenodd" />
+        </svg>
+      ),
+      xlsx: (
+        <svg className="h-5 w-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+          <path fillRule="evenodd" d="M4 4a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-5L9 2H4z" clipRule="evenodd" />
+        </svg>
+      ),
+      csv: (
+        <svg className="h-5 w-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+          <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clipRule="evenodd" />
+        </svg>
+      ),
+      link: (
+        <svg className="h-5 w-5 text-brand-gray" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+        </svg>
+      )
+    };
+    return icons[tipo] || icons.link;
   };
 
   if (loading) {
     return (
-      <div className={compact ? 'p-2' : 'p-4'}>
-        <div className="animate-pulse space-y-2">
-          <div className="h-4 bg-brand-lighter rounded w-3/4"></div>
-          <div className="h-4 bg-brand-lighter rounded w-1/2"></div>
-        </div>
+      <div className="text-center py-4">
+        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-brand-blue mx-auto"></div>
       </div>
     );
   }
 
-  if (files.length === 0) {
+  if (arquivos.length === 0) {
     return (
-      <div className={`text-center ${compact ? 'py-2' : 'py-4'}`}>
-        <p className={`text-brand-gray ${compact ? 'text-xs' : 'text-sm'}`}>
-          Nenhum arquivo anexado
-        </p>
+      <div className="text-center py-4 text-sm text-brand-gray">
+        Nenhum arquivo anexado ainda
       </div>
     );
   }
 
-  // Modo compacto para cards
-  if (compact) {
-    return (
-      <div className="space-y-1.5">
-        {files.map((arquivo) => (
-          <div
-            key={arquivo.id}
-            className="group flex items-center justify-between p-2 
-                     bg-brand-lighter/50 rounded-soft hover:bg-brand-lighter 
-                     transition-all duration-300"
-          >
-            <button
-              onClick={() => handleOpen(arquivo)}
-              className="flex items-center space-x-2 flex-1 min-w-0 text-left"
-            >
-              <span className="text-base">{getFileIcon(arquivo.tipo)}</span>
-              <span className="text-xs text-brand-dark truncate">
-                {arquivo.nome}
-              </span>
-            </button>
-            
-            {canDelete && (
-              <button
-                onClick={() => handleDelete(arquivo)}
-                disabled={deletingId === arquivo.id}
-                className="opacity-0 group-hover:opacity-100 p-1 
-                         hover:bg-red-100 rounded transition-all duration-300"
-                aria-label="Excluir arquivo"
-              >
-                {deletingId === arquivo.id ? (
-                  <div className="w-3 h-3 border-2 border-red-500 
-                                border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <svg className="w-3 h-3 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} 
-                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                )}
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  // Modo normal - lista completa
   return (
-    <div className="space-y-2">
-      {files.map((arquivo) => (
+    <div className="mt-3 space-y-2">
+      {arquivos.map((arquivo) => (
         <div
           key={arquivo.id}
-          className="group flex items-center justify-between p-3 
-                   bg-white border border-brand-lighter rounded-professional 
-                   hover:border-brand-blue hover:shadow-soft-sm 
-                   transition-all duration-300"
+          className="flex items-center justify-between p-3 bg-brand-lighter rounded-lg hover:bg-gray-100 transition-colors group"
         >
-          <button
-            onClick={() => handleOpen(arquivo)}
-            className="flex items-center space-x-3 flex-1 min-w-0 text-left"
-          >
-            <div className="text-2xl">{getFileIcon(arquivo.tipo)}</div>
+          <div className="flex items-center space-x-3 flex-1 min-w-0">
+            {getFileIcon(arquivo.tipo)}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-brand-dark truncate">
+              <a
+                href={arquivo.storage_url || '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm font-medium text-brand-dark hover:text-brand-blue truncate block"
+                title={arquivo.nome}
+              >
                 {arquivo.nome}
-              </p>
+              </a>
               <p className="text-xs text-brand-gray">
-                {formatFileSize(arquivo.tamanho)} • {arquivo.tipo.toUpperCase()}
+                {arquivo.tipo === 'link' ? 'Link externo' : formatFileSize(arquivo.tamanho)}
+                {arquivo.created_at && (
+                  <span className="ml-2">
+                    • {new Date(arquivo.created_at).toLocaleDateString('pt-BR')}
+                  </span>
+                )}
               </p>
             </div>
-          </button>
+          </div>
 
-          <div className="flex items-center space-x-2">
-            {/* Botão de download/abrir */}
-            <button
-              onClick={() => handleOpen(arquivo)}
-              className="p-2 text-brand-blue hover:bg-blue-50 rounded-professional 
-                       transition-all duration-300"
-              aria-label="Abrir arquivo"
+          <div className="flex items-center space-x-2 ml-4">
+            {/* Botão de visualizar/baixar */}
+            <a
+              href={arquivo.storage_url || '#'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="p-2 text-brand-gray hover:text-brand-blue hover:bg-white rounded-lg transition-all opacity-0 group-hover:opacity-100"
+              title={arquivo.tipo === 'link' ? 'Abrir link' : 'Visualizar arquivo'}
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} 
-                      d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
               </svg>
-            </button>
+            </a>
 
             {/* Botão de deletar */}
             {canDelete && (
               <button
                 onClick={() => handleDelete(arquivo)}
                 disabled={deletingId === arquivo.id}
-                className="p-2 text-red-500 hover:bg-red-50 rounded-professional 
-                         transition-all duration-300 disabled:opacity-50"
-                aria-label="Excluir arquivo"
+                className="p-2 text-brand-gray hover:text-red-600 hover:bg-white rounded-lg transition-all opacity-0 group-hover:opacity-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                title="Remover arquivo"
               >
                 {deletingId === arquivo.id ? (
-                  <div className="w-4 h-4 border-2 border-red-500 
-                                border-t-transparent rounded-full animate-spin" />
+                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-red-600"></div>
                 ) : (
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} 
-                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                   </svg>
                 )}
               </button>

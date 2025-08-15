@@ -1,15 +1,14 @@
 /* src/styles/timeline.css */
 /**
- * Estilos específicos para Timeline responsiva
- * Garante que cards NUNCA vazem conteúdo
- * Design profissional com animações suaves
+ * Estilos adicionais para Timeline responsiva
+ * Garante que cards nunca vazem conteúdo
  */
 
-/* Animações profissionais */
-@keyframes slideUp {
+/* Animações suaves */
+@keyframes slideIn {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -17,155 +16,60 @@
   }
 }
 
-@keyframes expandIn {
-  from {
-    opacity: 0;
-    max-height: 0;
-  }
-  to {
-    opacity: 1;
-    max-height: 1000px;
-  }
-}
-
-@keyframes pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.7;
-  }
-}
-
-/* Timeline Cards - Animação de entrada escalonada */
-.timeline-card {
-  animation: slideUp 0.4s cubic-bezier(0.4, 0, 0.2, 1) backwards;
-  word-wrap: break-word;
-  overflow-wrap: break-word;
-  hyphens: auto;
-  overflow: hidden;
-}
-
-.timeline-card:nth-child(1) { animation-delay: 0.05s; }
-.timeline-card:nth-child(2) { animation-delay: 0.1s; }
-.timeline-card:nth-child(3) { animation-delay: 0.15s; }
-.timeline-card:nth-child(4) { animation-delay: 0.2s; }
-.timeline-card:nth-child(5) { animation-delay: 0.25s; }
-.timeline-card:nth-child(6) { animation-delay: 0.3s; }
-.timeline-card:nth-child(7) { animation-delay: 0.35s; }
-.timeline-card:nth-child(8) { animation-delay: 0.4s; }
-.timeline-card:nth-child(9) { animation-delay: 0.45s; }
-.timeline-card:nth-child(10) { animation-delay: 0.5s; }
-
-/* Card hover effect profissional */
-.timeline-card-hover {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.timeline-card-hover:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.1);
+/* Timeline Cards - Animação de entrada */
+.timeline-card-enter {
+  animation: slideIn 0.3s ease-out;
 }
 
 /* Scroll horizontal suave para tabs no mobile */
 .timeline-tabs-container {
   -webkit-overflow-scrolling: touch;
   scroll-behavior: smooth;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
 }
 
-.timeline-tabs-container::-webkit-scrollbar {
-  display: none;
-}
-
-/* Indicadores de scroll para tabs com gradiente */
-.timeline-tabs-scroll {
-  position: relative;
-}
-
-.timeline-tabs-scroll::before,
-.timeline-tabs-scroll::after {
+/* Indicadores de scroll para tabs */
+.timeline-tabs-container::before,
+.timeline-tabs-container::after {
   content: '';
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 30px;
+  width: 20px;
   pointer-events: none;
   z-index: 10;
-  opacity: 0;
-  transition: opacity 0.3s ease;
 }
 
-.timeline-tabs-scroll.has-scroll-left::before {
+.timeline-tabs-container::before {
   left: 0;
   background: linear-gradient(to right, white, transparent);
-  opacity: 1;
 }
 
-.timeline-tabs-scroll.has-scroll-right::after {
+.timeline-tabs-container::after {
   right: 0;
   background: linear-gradient(to left, white, transparent);
-  opacity: 1;
 }
 
-/* Cards responsivos - Garantir que conteúdo NUNCA vaze */
-.timeline-card-content {
-  max-width: 100%;
-  overflow: hidden;
-  position: relative;
+/* Cards responsivos - Garantir que conteúdo não vaze */
+.timeline-card {
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
-.timeline-card-content * {
-  max-width: 100%;
-  word-break: break-word;
-}
-
-/* Texto truncado com ellipsis */
-.timeline-text-truncate {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.timeline-text-clamp {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-/* Textarea responsiva e profissional */
+/* Textarea responsiva */
 .timeline-textarea {
-  min-height: 80px;
+  min-height: 60px;
   max-height: 200px;
   resize: vertical;
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
-.timeline-textarea:focus {
-  border-color: #011efe;
-  box-shadow: 0 0 0 3px rgba(1, 30, 254, 0.1);
-}
-
-/* Progress bar animada e suave */
+/* Progress bar animada */
 .timeline-progress-bar {
   position: relative;
   overflow: hidden;
-  background: #ededed;
-  border-radius: 9999px;
 }
 
-.timeline-progress-fill {
-  height: 100%;
-  background: linear-gradient(135deg, #011efe 0%, #0066ff 100%);
-  border-radius: 9999px;
-  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  overflow: hidden;
-}
-
-.timeline-progress-fill::after {
+.timeline-progress-bar::after {
   content: '';
   position: absolute;
   top: 0;
@@ -190,253 +94,77 @@
   }
 }
 
-/* Status indicators com animação */
-.timeline-status-pending {
-  background: #ededed;
-  color: #515151;
-}
-
-.timeline-status-progress {
-  background: #e0e7ff;
-  color: #011efe;
-  position: relative;
-}
-
-.timeline-status-progress::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 8px;
-  width: 6px;
-  height: 6px;
-  background: #011efe;
-  border-radius: 50%;
-  transform: translateY(-50%);
-  animation: pulse 2s infinite;
-}
-
-.timeline-status-complete {
-  background: #d1fae5;
-  color: #065f46;
-}
-
-/* Mobile: Layout vertical otimizado */
+/* Mobile: Ajustes específicos */
 @media (max-width: 640px) {
   /* Cards ocupam largura total */
   .timeline-grid {
     grid-template-columns: 1fr !important;
-    gap: 1rem;
   }
   
-  /* Padding reduzido */
-  .timeline-card {
-    padding: 1rem;
-  }
-  
+  /* Padding reduzido no mobile */
   .timeline-card-content {
     padding: 0.75rem;
   }
   
-  /* Botões touch-friendly (min 44px) */
-  .timeline-button {
-    min-height: 44px;
-    padding: 0.75rem 1rem;
-    font-size: 0.875rem;
-  }
-  
-  /* Tabs horizontais com scroll */
-  .timeline-tabs {
-    display: flex;
-    overflow-x: auto;
-    gap: 0.5rem;
-    padding: 0.5rem 0;
-  }
-  
-  .timeline-tab {
-    flex-shrink: 0;
-    padding: 0.625rem 1rem;
-    white-space: nowrap;
+  /* Botões menores no mobile */
+  .timeline-status-button {
+    font-size: 0.75rem;
+    padding: 0.5rem;
   }
 }
 
-/* Mobile pequeno: Ultra compacto */
-@media (max-width: 480px) {
-  .timeline-card {
-    padding: 0.75rem;
-    border-radius: 0.5rem;
-  }
-  
-  .timeline-card-title {
-    font-size: 0.875rem;
-  }
-  
-  .timeline-card-description {
-    font-size: 0.75rem;
-  }
-  
-  .timeline-button {
-    font-size: 0.75rem;
-    padding: 0.625rem 0.875rem;
-  }
-}
-
-/* Tablet: 2 colunas otimizadas */
+/* Tablet: Ajustes */
 @media (min-width: 641px) and (max-width: 1023px) {
+  /* 2 colunas no tablet */
   .timeline-grid {
     grid-template-columns: repeat(2, 1fr);
-    gap: 1.25rem;
-  }
-  
-  .timeline-card {
-    min-height: 180px;
   }
 }
 
-/* Desktop: Multi-colunas com espaçamento profissional */
-@media (min-width: 1024px) {
-  .timeline-grid {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1.5rem;
-  }
-  
-  /* Linha de conexão horizontal */
-  .timeline-connection-line {
-    position: absolute;
-    top: 50%;
-    left: 10%;
-    right: 10%;
-    height: 2px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      #ededed 10%,
-      #ededed 90%,
-      transparent
-    );
-    z-index: 0;
-  }
-  
-  /* Indicadores de posição */
-  .timeline-position-indicator {
-    position: absolute;
-    top: -1.5rem;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 1rem;
-    height: 1rem;
-    background: white;
-    border: 2px solid #aaaaaa;
-    border-radius: 50%;
-    z-index: 1;
-  }
-  
-  .timeline-position-indicator.active {
-    background: #011efe;
-    border-color: #011efe;
-    box-shadow: 0 0 0 4px rgba(1, 30, 254, 0.2);
-  }
-}
-
-/* Desktop largo: 4-5 colunas para muitas etapas */
-@media (min-width: 1280px) {
-  .timeline-grid {
-    grid-template-columns: repeat(4, 1fr);
-  }
-  
-  .timeline-grid.many-items {
+/* Desktop grande: Mais colunas para fase Tração */
+@media (min-width: 1536px) {
+  /* Até 5 colunas para acomodar 10 etapas da Tração */
+  .timeline-grid-large {
     grid-template-columns: repeat(5, 1fr);
   }
 }
 
-/* Desktop ultra-wide: Otimizado para telas grandes */
-@media (min-width: 1920px) {
-  .timeline-grid {
-    grid-template-columns: repeat(5, 1fr);
-    gap: 2rem;
-  }
-  
-  .timeline-grid.many-items {
-    grid-template-columns: repeat(6, 1fr);
-  }
-  
-  .timeline-card {
-    min-height: 200px;
-  }
-}
-
-/* Impressão: Layout vertical limpo */
+/* Impressão */
 @media print {
+  /* Timeline em layout vertical para impressão */
   .timeline-grid {
     grid-template-columns: 1fr !important;
-    gap: 0.5rem;
   }
   
+  /* Remover sombras e bordas desnecessárias */
   .timeline-card {
-    page-break-inside: avoid;
-    box-shadow: none !important;
+    box-shadow: none;
     border: 1px solid #ddd;
-    margin-bottom: 0.5rem;
+    page-break-inside: avoid;
   }
   
-  .timeline-card-hover:hover {
-    transform: none !important;
-  }
-  
-  .timeline-tabs {
-    display: none;
-  }
-  
-  .timeline-progress-bar {
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
+  /* Expandir todos os cards */
+  .timeline-card-collapsed {
+    display: block !important;
   }
 }
 
-/* Acessibilidade - Focus visible profissional */
+/* Acessibilidade - Focus visible */
 .timeline-interactive:focus-visible {
   outline: 2px solid #011efe;
   outline-offset: 2px;
-  border-radius: 0.5rem;
 }
 
-/* Modo de alto contraste */
-@media (prefers-contrast: high) {
-  .timeline-card {
-    border: 2px solid currentColor;
-  }
-  
-  .timeline-status-progress {
-    border: 2px solid #011efe;
-  }
-  
-  .timeline-status-complete {
-    border: 2px solid #065f46;
-  }
+/* Modo escuro (preparado para futuro) */
+@media (prefers-color-scheme: dark) {
+  /* Estrutura pronta para implementar dark mode */
 }
 
-/* Reduzir movimento se preferência do usuário */
+/* Performance - Reduzir animações se preferência do usuário */
 @media (prefers-reduced-motion: reduce) {
-  .timeline-card {
-    animation: none !important;
-  }
-  
-  .timeline-progress-fill::after {
-    animation: none !important;
-  }
-  
   * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* Dark mode ready (estrutura preparada) */
-@media (prefers-color-scheme: dark) {
-  /* Variáveis CSS para fácil implementação futura
-  .dark-mode {
-    --timeline-bg: #1a1a1a;
-    --timeline-card-bg: #2a2a2a;
-    --timeline-text: #ffffff;
-    --timeline-border: #3a3a3a;
-  }
-  */
 }

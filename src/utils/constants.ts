@@ -2,20 +2,51 @@
 /**
  * Constantes globais do sistema
  * Centraliza valores fixos utilizados em toda a aplicação
+ * Atualizado com a fase Tração
  */
 
-// Re-exporta as constantes do types/index.ts
-export {
-  BRAND_COLORS,
-  STATUS_COLORS,
-  BREAKPOINTS,
-  PAGINATION,
-  TIMEOUTS,
-  FILE_SIZES,
-  ETAPAS_DIAGNOSTICO,
-  ETAPAS_POSICIONAMENTO,
-  ETAPAS_TRACAO
-} from '../types';
+// Configurações de paginação
+export const PAGINATION = {
+  DEFAULT_PAGE_SIZE: 10,
+  PAGE_SIZE_OPTIONS: [10, 25, 50, 100],
+  MAX_PAGE_SIZE: 100
+} as const;
+
+// Timeouts e delays
+export const TIMEOUTS = {
+  DEBOUNCE_SEARCH: 300,
+  NOTIFICATION_DURATION: 5000,
+  API_TIMEOUT: 30000,
+  UPLOAD_TIMEOUT: 120000
+} as const;
+
+// Tamanhos de arquivo
+export const FILE_SIZES = {
+  MAX_FILE_SIZE: 10 * 1024 * 1024, // 10MB
+  MAX_IMAGE_SIZE: 5 * 1024 * 1024, // 5MB
+  CHUNK_SIZE: 1024 * 1024 // 1MB para upload em chunks
+} as const;
+
+// Tipos de arquivo permitidos
+export const ALLOWED_FILE_TYPES = {
+  documents: ['.pdf', '.doc', '.docx', '.xlsx', '.csv'],
+  images: ['.jpg', '.jpeg', '.png', '.gif', '.webp'],
+  all: ['.pdf', '.doc', '.docx', '.xlsx', '.csv', '.jpg', '.jpeg', '.png']
+} as const;
+
+// MIME types
+export const MIME_TYPES = {
+  'application/pdf': 'pdf',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.ms-excel': 'xlsx',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'text/csv': 'csv',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/gif': 'gif',
+  'image/webp': 'webp'
+} as const;
 
 // Status das etapas
 export const ETAPA_STATUS = {
@@ -30,14 +61,14 @@ export const USER_ROLES = {
   CLIENTE: 'cliente'
 } as const;
 
-// Fases do projeto
+// Fases do projeto - ATUALIZADO COM TRAÇÃO
 export const FASES = {
   DIAGNOSTICO: 'diagnostico',
   POSICIONAMENTO: 'posicionamento',
   TRACAO: 'tracao'
 } as const;
 
-// Etapas por fase
+// Etapas por fase - ATUALIZADO COM FASE TRAÇÃO
 export const ETAPAS_POR_FASE = {
   [FASES.DIAGNOSTICO]: [
     'Análise da situação atual',
@@ -73,21 +104,21 @@ export const ETAPAS_POR_FASE = {
 // Mensagens de erro padrão
 export const ERROR_MESSAGES = {
   GENERIC: 'Ocorreu um erro inesperado. Por favor, tente novamente.',
-  NETWORK: 'Erro de conexão. Verifique sua internet.',
+  NETWORK: 'Erro de conexão. Verifique sua internet e tente novamente.',
   UNAUTHORIZED: 'Você não tem permissão para realizar esta ação.',
   NOT_FOUND: 'Recurso não encontrado.',
   VALIDATION: 'Por favor, verifique os dados informados.',
-  LOGIN_REQUIRED: 'Faça login para continuar.',
-  SESSION_EXPIRED: 'Sua sessão expirou. Faça login novamente.'
+  FILE_TOO_LARGE: 'O arquivo é muito grande. Tamanho máximo permitido: 10MB',
+  INVALID_FILE_TYPE: 'Tipo de arquivo não permitido.',
+  SESSION_EXPIRED: 'Sua sessão expirou. Por favor, faça login novamente.'
 } as const;
 
 // Mensagens de sucesso padrão
 export const SUCCESS_MESSAGES = {
-  SAVED: 'Salvo com sucesso!',
-  UPDATED: 'Atualizado com sucesso!',
-  DELETED: 'Excluído com sucesso!',
-  CREATED: 'Criado com sucesso!',
-  SENT: 'Enviado com sucesso!',
+  SAVED: 'Dados salvos com sucesso!',
+  UPDATED: 'Atualização realizada com sucesso!',
+  DELETED: 'Registro removido com sucesso!',
+  UPLOADED: 'Arquivo enviado com sucesso!',
   COPIED: 'Copiado para a área de transferência!'
 } as const;
 
@@ -95,38 +126,92 @@ export const SUCCESS_MESSAGES = {
 export const ROUTES = {
   // Públicas
   LOGIN: '/login',
-  FORGOT_PASSWORD: '/esqueci-senha',
   
   // Admin
   ADMIN_DASHBOARD: '/admin/dashboard',
   ADMIN_CLIENTES: '/admin/clientes',
+  ADMIN_CLIENTE_NOVO: '/admin/clientes/novo',
+  ADMIN_CLIENTE_EDIT: '/admin/clientes/:id',
   ADMIN_PROJETOS: '/admin/projetos',
-  ADMIN_CONFIG: '/admin/config',
+  ADMIN_PROJETO_NOVO: '/admin/projetos/novo',
+  ADMIN_PROJETO_EDIT: '/admin/projetos/:id/editar',
+  ADMIN_PROJETO_DETAILS: '/admin/projetos/:id',
   
   // Cliente
-  CLIENTE_DASHBOARD: '/cliente/dashboard',
   CLIENTE_PROJETOS: '/cliente/projetos',
-  
-  // Comuns
-  PROFILE: '/perfil',
-  CHANGE_PASSWORD: '/alterar-senha'
+  CLIENTE_PROJETO_DETAILS: '/cliente/projetos/:id'
 } as const;
 
-// Configurações de validação
-export const VALIDATION = {
-  MIN_PASSWORD_LENGTH: 6,
-  MAX_PASSWORD_LENGTH: 100,
-  MIN_NAME_LENGTH: 3,
-  MAX_NAME_LENGTH: 255,
-  EMAIL_REGEX: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-  PHONE_REGEX: /^[\d\s()+-]+$/
-} as const;
-
-// Formatos de data
+// Configurações de data
 export const DATE_FORMATS = {
-  DISPLAY: 'DD/MM/YYYY',
-  INPUT: 'YYYY-MM-DD',
-  DATETIME: 'DD/MM/YYYY HH:mm',
-  TIME: 'HH:mm',
-  API: 'YYYY-MM-DDTHH:mm:ss.SSSZ'
+  DEFAULT: 'DD/MM/YYYY',
+  WITH_TIME: 'DD/MM/YYYY HH:mm',
+  API: 'YYYY-MM-DD',
+  DISPLAY: 'DD de MMMM de YYYY'
+} as const;
+
+// Breakpoints para responsividade
+export const BREAKPOINTS = {
+  SM: 640,
+  MD: 768,
+  LG: 1024,
+  XL: 1280,
+  '2XL': 1536
+} as const;
+
+// Configurações de animação
+export const ANIMATION = {
+  DURATION: {
+    FAST: 150,
+    NORMAL: 300,
+    SLOW: 500
+  },
+  EASING: {
+    DEFAULT: 'ease-in-out',
+    SMOOTH: 'cubic-bezier(0.4, 0, 0.2, 1)',
+    BOUNCE: 'cubic-bezier(0.68, -0.55, 0.265, 1.55)'
+  }
+} as const;
+
+// Regex patterns
+export const PATTERNS = {
+  EMAIL: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+  PHONE: /^\(?[1-9]{2}\)? ?(?:[2-8]|9[1-9])[0-9]{3}\-?[0-9]{4}$/,
+  CNPJ: /^\d{2}\.\d{3}\.\d{3}\/\d{4}\-\d{2}$/,
+  CPF: /^\d{3}\.\d{3}\.\d{3}\-\d{2}$/,
+  CEP: /^\d{5}-?\d{3}$/
+} as const;
+
+// Configurações de localStorage keys
+export const STORAGE_KEYS = {
+  AUTH_TOKEN: '@timeline:token',
+  USER_DATA: '@timeline:user',
+  THEME: '@timeline:theme',
+  LANGUAGE: '@timeline:language'
+} as const;
+
+// Configurações de API
+export const API_CONFIG = {
+  BASE_URL: import.meta.env.VITE_API_URL || '',
+  TIMEOUT: 30000,
+  RETRY_ATTEMPTS: 3,
+  RETRY_DELAY: 1000
+} as const;
+
+// Paleta de cores atualizada
+export const COLORS = {
+  brand: {
+    blue: '#011efe',
+    dark: '#1a1a1a',
+    black: '#000000',
+    gray: '#515151',
+    light: '#aaaaaa',
+    lighter: '#ededed',
+  },
+  status: {
+    success: '#10b981',
+    warning: '#f59e0b',
+    info: '#3b82f6',
+    error: '#ef4444',
+  }
 } as const;
