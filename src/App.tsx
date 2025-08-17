@@ -1,164 +1,104 @@
-// src/App.tsx
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './contexts/AuthContext';
-import { NotificationProvider } from './contexts/NotificationContext';
-import { ErrorBoundary } from './components/ErrorBoundary';
-import { PrivateRoute } from './components/PrivateRoute';
-import { Layout } from './components/Layout/Layout';
+import { AuthProvider } from '@/contexts/AuthContext';
+import { AuthGuard } from '@/components/auth/AuthGuard';
+import { Layout } from '@/components/layout/Layout';
+import { LoginPage } from '@/pages/auth/LoginPage';
+import { AdminDashboardPage } from '@/pages/dashboard/AdminDashboardPage';
+import { ClientDashboardPage } from '@/pages/dashboard/ClientDashboardPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
+import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
+import { useAuthContext } from '@/contexts/AuthContext';
 
-// Páginas públicas
-import { Login } from './pages/Login';
-import { EsqueciSenha } from './pages/EsqueciSenha';
-
-// Páginas autenticadas
-import { Perfil } from './pages/Perfil';
-import { AlterarSenha } from './pages/AlterarSenha';
-
-// Páginas do administrador
-import { AdminDashboard } from './pages/admin/Dashboard';
-import { ClientesList } from './pages/admin/ClientesList';
-import { ClienteForm } from './pages/admin/ClienteForm';
-import { ProjetosList } from './pages/admin/ProjetosList';
-import { ProjetoForm } from './pages/admin/ProjetoForm';
-import { ProjetoDetails } from './pages/admin/ProjetoDetails';
-import { SystemConfig } from './pages/admin/SystemConfig';
-
-// Páginas do cliente
-import { ProjetosCliente } from './pages/cliente/ProjetosCliente';
-import { ProjetoDetailsCliente } from './pages/cliente/ProjetoDetailsCliente';
+/**
+ * Componente para redirecionar para o dashboard correto baseado no tipo de usuário
+ */
+const DashboardRedirect: React.FC = () => {
+  const { user } = useAuthContext();
+  
+  if (!user) return null;
+  
+  if (user.user_type === 'admin') {
+    return <AdminDashboardPage />;
+  } else {
+    return <ClientDashboardPage />;
+  }
+};
 
 function App() {
   return (
-    <ErrorBoundary>
-      <Router>
-        <AuthProvider>
-          <NotificationProvider>
-            <Layout>
-              <Routes>
-                {/* Rotas públicas */}
-                <Route path="/login" element={<Login />} />
-                <Route path="/esqueci-senha" element={<EsqueciSenha />} />
+    <Router>
+      <AuthProvider>
+        <Routes>
+          {/* Rota de login - sem autenticação */}
+          <Route 
+            path="/login" 
+            element={
+              <AuthGuard requireAuth={false}>
+                <LoginPage />
+              </AuthGuard>
+            } 
+          />
 
-                {/* Rotas autenticadas comuns */}
-                <Route
-                  path="/perfil"
-                  element={
-                    <PrivateRoute>
-                      <Perfil />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/alterar-senha"
-                  element={
-                    <PrivateRoute>
-                      <AlterarSenha />
-                    </PrivateRoute>
-                  }
-                />
+          {/* Rotas protegidas com layout */}
+          <Route 
+            path="/" 
+            element={
+              <AuthGuard>
+                <Layout />
+              </AuthGuard>
+            }
+          >
+            {/* Dashboard baseado no tipo de usuário */}
+            <Route path="dashboard" element={<DashboardRedirect />} />
+            
+            {/* Rotas específicas do admin */}
+            <Route 
+              path="clientes" 
+              element={
+                <AuthGuard requiredUserType="admin">
+                  <div>Página de Clientes (Em desenvolvimento)</div>
+                </AuthGuard>
+              } 
+            />
+            
+            <Route 
+              path="projetos" 
+              element={<div>Página de Projetos (Em desenvolvimento)</div>} 
+            />
+            
+            <Route 
+              path="templates" 
+              element={
+                <AuthGuard requiredUserType="admin">
+                  <div>Página de Templates (Em desenvolvimento)</div>
+                </AuthGuard>
+              } 
+            />
+            
+            <Route 
+              path="sistema" 
+              element={
+                <AuthGuard requiredUserType="admin">
+                  <div>Página de Sistema (Em desenvolvimento)</div>
+                </AuthGuard>
+              } 
+            />
+            
+            <Route 
+              path="timeline" 
+              element={<div>Página de Timeline (Em desenvolvimento)</div>} 
+            />
 
-                {/* Rotas do administrador */}
-                <Route
-                  path="/admin/dashboard"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <AdminDashboard />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/admin/clientes"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <ClientesList />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/admin/clientes/novo"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <ClienteForm />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/admin/clientes/:id"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <ClienteForm />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/admin/projetos"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <ProjetosList />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/admin/projetos/novo"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <ProjetoForm />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/admin/projetos/:id"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <ProjetoDetails />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/admin/projetos/:id/editar"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <ProjetoForm />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/admin/config"
-                  element={
-                    <PrivateRoute requireAdmin>
-                      <SystemConfig />
-                    </PrivateRoute>
-                  }
-                />
+            {/* Redirecionar raiz para dashboard */}
+            <Route path="" element={<Navigate to="/dashboard" replace />} />
+          </Route>
 
-                {/* Rotas do cliente */}
-                <Route
-                  path="/cliente/projetos"
-                  element={
-                    <PrivateRoute>
-                      <ProjetosCliente />
-                    </PrivateRoute>
-                  }
-                />
-                <Route
-                  path="/cliente/projetos/:id"
-                  element={
-                    <PrivateRoute>
-                      <ProjetoDetailsCliente />
-                    </PrivateRoute>
-                  }
-                />
-
-                {/* Redirecionamentos */}
-                <Route path="/" element={<Navigate to="/login" replace />} />
-                <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
-                <Route path="/cliente" element={<Navigate to="/cliente/projetos" replace />} />
-              </Routes>
-            </Layout>
-          </NotificationProvider>
-        </AuthProvider>
-      </Router>
-    </ErrorBoundary>
+          {/* Páginas de erro */}
+          <Route path="/unauthorized" element={<UnauthorizedPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </AuthProvider>
+    </Router>
   );
 }
 

@@ -1,40 +1,51 @@
-// src/components/Layout/Layout.tsx
-/**
- * Layout principal da aplicação
- * Wrapper com header e área de conteúdo
- * Otimizado: Evita re-renders desnecessários
- */
-
-import React, { memo } from 'react';
+import React, { useState } from 'react';
+import { Outlet } from 'react-router-dom';
 import { Header } from './Header';
-import { useAuth } from '../../contexts/AuthContext';
+import { Sidebar } from './Sidebar';
+import { Footer } from './Footer';
+import { useAuthContext } from '@/contexts/AuthContext';
 
-interface LayoutProps {
-  children: React.ReactNode;
-}
+/**
+ * Layout principal da aplicação com grid flexível e adaptável
+ */
+export const Layout: React.FC = () => {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { user } = useAuthContext();
 
-// Usa memo para evitar re-renders desnecessários
-export const Layout: React.FC<LayoutProps> = memo(({ children }) => {
-  const { user, loading } = useAuth();
+  const toggleSidebar = () => setSidebarOpen(!sidebarOpen);
+  const closeSidebar = () => setSidebarOpen(false);
 
-  // Durante o loading inicial, não renderiza nada
-  if (loading && !user) {
-    return <>{children}</>;
-  }
-
-  // Se não há usuário logado, não mostra o layout completo
   if (!user) {
-    return <>{children}</>;
+    return null; // AuthGuard irá redirecionar para login
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Header />
-      <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
-        {children}
-      </main>
+    <div className="min-h-screen bg-gray-very-light flex flex-col">
+      {/* Header */}
+      <Header 
+        onToggleSidebar={toggleSidebar} 
+        sidebarOpen={sidebarOpen} 
+      />
+
+      <div className="flex flex-1">
+        {/* Sidebar */}
+        <Sidebar 
+          open={sidebarOpen} 
+          onClose={closeSidebar} 
+        />
+
+        {/* Conteúdo principal */}
+        <main className="flex-1 flex flex-col min-w-0">
+          <div className="flex-1 p-4 lg:p-6">
+            <div className="max-w-7xl mx-auto">
+              <Outlet />
+            </div>
+          </div>
+          
+          {/* Footer */}
+          <Footer />
+        </main>
+      </div>
     </div>
   );
-});
-
-Layout.displayName = 'Layout';
+};
